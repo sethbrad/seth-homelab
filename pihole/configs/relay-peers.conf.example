@@ -1,0 +1,12 @@
+# Append these peers to the existing Lightsail /etc/wireguard/wg0.conf.
+# Keep its current [Interface] section, server key, and PostUp/PostDown hooks.
+
+[Peer]
+# Home Raspberry Pi
+PublicKey = <PI_PUBLIC_KEY>
+AllowedIPs = 10.8.0.2/32
+
+[Peer]
+# Example remote client
+PublicKey = <REMOTE_CLIENT_PUBLIC_KEY>
+AllowedIPs = 10.8.0.3/32

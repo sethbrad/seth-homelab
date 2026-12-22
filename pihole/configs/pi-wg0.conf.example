@@ -1,0 +1,10 @@
+[Interface]
+Address = 10.8.0.2/24
+PrivateKey = <PI_PRIVATE_KEY>
+
+[Peer]
+# Lightsail relay
+PublicKey = <RELAY_PUBLIC_KEY>
+Endpoint = <LIGHTSAIL_STATIC_IP>:51820
+AllowedIPs = 10.8.0.0/24
+PersistentKeepalive = 25

@@ -1,62 +1,34 @@
-# WireGuard Relay on AWS Lightsail
+# seth-homelab
 
-This AWS CDK application provisions a Debian 12 Lightsail instance on the
-small `nano_3_0` bundle, assigns it a static IP, and installs and starts
-WireGuard on first boot. The instance opens UDP port 51820 for VPN traffic.
-TCP port 22 is limited to the `lightsail-connect` source alias for the
-Lightsail browser-based SSH client; it is not open to all internet addresses.
+Infrastructure, service configs, and architecture documentation for Seth's
+hybrid cloud + home lab.
 
-The stack applies the `project=wireguard-relay` tag to resources that
-support CloudFormation resource tags, so the instance can be grouped or found
-by application tag in AWS tooling. The Lightsail static IP resource does not
-expose a tag property in CloudFormation; it is identified by the name
-`wireguard-relay-ip`.
+## Architecture
 
-The server starts with no WireGuard peers configured. Use the instance's
-browser-based SSH connection in the Lightsail console to add client peers
-after it finishes booting. This console connection is SSH, not Systems Manager
-(SSM) Session Manager; this Lightsail stack does not configure SSM access.
-The generated server private key is stored on the instance at
-`/etc/wireguard/server_private.key`; it is not emitted as a CDK output.
-The instance's first-boot setup script is in
-[lib/wireguard-user-data.sh](./lib/wireguard-user-data.sh).
+See [README.arch.md](./README.arch.md) for the full Mermaid topology diagrams,
+WireGuard IP plan, node responsibilities, open TBDs, and configuration
+management notes (including where Ansible fits later).
 
-## Requirements
+At a high level:
 
-- Node.js and npm
-- AWS CLI credentials configured for an account with Lightsail permissions
-- AWS CDK bootstrap completed in the target account and region
+- **Cloud Relay (`wireguard-relay/`):** AWS Lightsail instance acting as the
+  WireGuard hub (and planned Caddy + custom domain ingress).
+- **Home NAS & Immich (`immich/`, planned `nas/`):** TrueNAS SCALE on the home
+  mini server (upgraded with a drop-in 6th-gen Intel Core CPU), running Immich
+  natively as a TrueNAS app alongside primary media storage, Syncthing targets,
+  and planned backups/traffic analysis.
+- **Raspberry Pi (`pihole/`):** Pi-hole DNS (LAN + optional VPN), Syncthing
+  master, Avahi mDNS, and planned home LAN WireGuard gateway.
 
-## Deploy
+> **Possible future upgrade path:** If home compute or ISP upload bandwidth
+> ever becomes a bottleneck, Immich ML (via Remote Machine Learning) or full
+> Immich compute can later be offloaded to a cloud VPS while keeping primary
+> storage at home.
 
-From this directory, install dependencies and build:
+## Components
 
-```powershell
-npm.cmd install
-npm.cmd run build
-```
-
-Set `CDK_DEFAULT_REGION` to a region that supports Lightsail, then bootstrap
-CDK if needed and deploy:
-
-```powershell
-$env:CDK_DEFAULT_REGION = "us-east-1"
-npx.cmd cdk bootstrap
-npx.cmd cdk deploy
-```
-
-After deployment, select the instance in the Lightsail console and choose
-**Connect using SSH**. Lightsail limits port 22 to its browser SSH client
-addresses through the `lightsail-connect` firewall alias, so you do not need
-to discover or maintain your own public-IP CIDR. The instance outputs the
-WireGuard endpoint.
-
-## Remove
-
-To delete the stack and its Lightsail resources:
-
-```powershell
-npx.cmd cdk destroy
-```
-
-Lightsail charges apply while the instance and static IP are allocated.
+| Directory | Description |
+| --- | --- |
+| [`wireguard-relay/`](./wireguard-relay/README.md) | AWS CDK stack deploying the Lightsail WireGuard relay |
+| [`immich/`](./immich/README.md) | Documentation for running Immich as a TrueNAS app on the home NAS and exposing it via the relay |
+| [`pihole/`](./pihole/README.md) | LAN-only Pi-hole guide plus optional WireGuard VPN DNS setup & config templates |
