@@ -7,6 +7,11 @@
   "packageManager": "pnpm@12.30.1",
   "scripts": {
     "lint:md": "markdownlint-cli2",
-    "lint:md:fix": "markdownlint-cli2 --fix"
+    "lint:md:fix": "markdownlint-cli2 --fix",
+    "ssm": "pnpm --filter wireguard-relay ssm",
+    "ssm:activate": "pnpm --filter wireguard-relay ssm:activate"
+  },
+  "devDependencies": {
+    "markdownlint-cli2": "^0.25.0"
   }
 }

@@ -56,17 +56,22 @@ sequenceDiagram
 ## Node Status
 
 ### 1. Cloud Relay ([`wireguard-relay/`](./wireguard-relay/README.md))
-- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `<domain>`, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`).
-- **Next:** Run `pnpm run deploy`, push & run host scripts, install `Caddyfile` + `splash/`. Add `photos.<domain>` once Immich is live.
+
+- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `<domain>`, SSM hybrid role, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`, `04-install-ssm.sh`).
+- **Maintenance:** Connect via **SSM (`pnpm ssm`)** or **CloudShell** and run updates from a local clone of this repo on the relay (`git pull`).
+- **Next:** Register SSM (`pnpm ssm:activate` + `04-install-ssm.sh`), add `photos.<domain>` once Immich is live.
 
 ### 2. Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md))
+
 - **Planned:** TrueNAS SCALE + ZFS pools + official Immich app (AVX2 CPU required), Avahi, Syncthing target, direct WireGuard peer (`10.8.0.4`).
 - **Next:** 3-2-1 backups (ZFS snapshots, Immich DB dumps, offsite sync).
 
 ### 3. Raspberry Pi ([`pihole/`](./pihole/README.md))
+
 - **Planned:** Avahi (`.local`), `wg-quick` (`10.8.0.2`), Pi-hole (LAN + optional VPN DNS), Syncthing master.
 - **Next:** Home LAN WireGuard gateway (IP forwarding + NAT/subnet route).
 
 ## Future Options
+
 - **Immich offload:** Point Immich Remote ML at a faster host, or move Immich compute to a cloud VPS with NAS originals over WireGuard.
 - **Ansible:** Consider if cross-host WireGuard/Caddy/Pi management outgrows standalone scripts.

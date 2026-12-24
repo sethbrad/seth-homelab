@@ -10,7 +10,9 @@
     "build": "tsc --noEmit",
     "diff": "cdk diff",
     "synth": "cdk synth",
-    "deploy": "cdk deploy"
+    "deploy": "cdk deploy",
+    "ssm": "node bin/ssm.ts",
+    "ssm:activate": "node bin/ssm.ts activate"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

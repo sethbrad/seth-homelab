@@ -6,9 +6,11 @@ For LAN-only ad blocking and local DNS, **WireGuard is not required**. Only use 
 
 1. Reserve a static LAN IP (`<PI_LAN_IP>`) for the Pi in your router's DHCP settings.
 2. Install Pi-hole ([official docs](https://docs.pi-hole.net/main/basic-install/)):
+
    ```bash
    curl -sSL https://install.pi-hole.net | bash
    ```
+
    Pick the Pi's LAN interface/IP, choose an upstream DNS, and keep **Allow only local requests** (never **Permit all origins**).
 3. In your router's LAN DHCP settings, set the DNS server to `<PI_LAN_IP>` and renew client leases. Leave the router's DHCP enabled and keep Pi-hole's DHCP server off.
 4. Add local hostnames under **Local DNS → DNS Records** (e.g., `nas.home.arpa` → `192.168.1.20` using a reserved IP; prefer `.home.arpa` over Avahi's `.local` mDNS).
@@ -35,8 +37,9 @@ sudo sh -c 'wg pubkey < /etc/wireguard/pi.key > /etc/wireguard/pi.pub'
 sudo cat /etc/wireguard/pi.pub
 ```
 
-- **On the relay** (Lightsail browser SSH): append the Pi peer from [`configs/relay-peers.conf.example`](./configs/relay-peers.conf.example) to `/etc/wireguard/wg0.conf` (keeping `[Interface]` intact), then run `sudo systemctl restart wg-quick@wg0`. Grab the relay pubkey with `sudo cat /etc/wireguard/server_public.key`.
+- **On the relay** (via SSM or CloudShell): append the Pi peer from [`configs/relay-peers.conf.example`](./configs/relay-peers.conf.example) to `/etc/wireguard/wg0.conf` (keeping `[Interface]` intact), then run `sudo systemctl restart wg-quick@wg0`. Grab the relay pubkey with `sudo cat /etc/wireguard/server_public.key`.
 - **On the Pi:** create `/etc/wireguard/wg0.conf` from [`configs/pi-wg0.conf.example`](./configs/pi-wg0.conf.example) using `/etc/wireguard/pi.key`, the relay pubkey, and `Endpoint = <domain>:51820` (Route 53 `A` record → `RelayStaticIp`), then start it:
+
   ```bash
   sudo chmod 600 /etc/wireguard/wg0.conf
   sudo systemctl enable --now wg-quick@wg0
@@ -62,6 +65,7 @@ nslookup example.com 10.8.0.2
 ```
 
 Confirm the query appears in Pi-hole's log. If the tunnel connects but DNS fails, check:
+
 1. Client has `DNS = 10.8.0.2` and `AllowedIPs = 10.8.0.0/24`.
 2. Relay has separate `/32` peers for the Pi and each client; Pi's relay peer allows `10.8.0.0/24`.
 3. Pi's `wg0` address is `10.8.0.2/24` and Pi-hole is set to **Allow only local requests**.

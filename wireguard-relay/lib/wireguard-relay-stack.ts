@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Construct } from 'constructs';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lightsail from 'aws-cdk-lib/aws-lightsail';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 
@@ -103,6 +104,18 @@ export class WireGuardRelayStack extends cdk.Stack {
       ttl: cdk.Duration.minutes(5),
     });
 
+    const ssmRole = new iam.Role(this, 'RelaySsmRole', {
+      roleName: 'wireguard-relay-ssm-role',
+      assumedBy: new iam.ServicePrincipal('ssm.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName(
+          'AmazonSSMManagedInstanceCore',
+        ),
+      ],
+      description:
+        'SSM hybrid activation role for the Lightsail wireguard-relay instance',
+    });
+
     new cdk.CfnOutput(this, 'RelayStaticIp', {
       value: staticIp.attrIpAddress,
       description: 'Public static IP for DNS A records',
@@ -111,6 +124,11 @@ export class WireGuardRelayStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'WireGuardEndpoint', {
       value: `${staticIp.attrIpAddress}:51820`,
       description: 'Public WireGuard endpoint',
+    });
+
+    new cdk.CfnOutput(this, 'SsmRoleName', {
+      value: ssmRole.roleName,
+      description: 'IAM role name for SSM hybrid activation',
     });
   }
 }
