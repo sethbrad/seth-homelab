@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib';
-import { WireGuardRelayStack } from '../lib/wireguard-relay-stack';
+import { WireGuardRelayStack } from '../lib/wireguard-relay-stack.ts';
 
 const app = new cdk.App();
 new WireGuardRelayStack(app, 'WireGuardRelayStack', {

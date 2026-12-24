@@ -1,17 +1,17 @@
 import * as cdk from 'aws-cdk-lib';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Construct } from 'constructs';
+import type { Construct } from 'constructs';
 import * as lightsail from 'aws-cdk-lib/aws-lightsail';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 
 const DOMAIN_NAME = 'seth-minecraft-server.com';
 
 function wireGuardUserData(): string {
-  return readFileSync(join(__dirname, 'wireguard-user-data.sh'), 'utf8').replace(
-    /\r\n?/g,
-    '\n',
-  );
+  return readFileSync(
+    join(import.meta.dirname, 'wireguard-user-data.sh'),
+    'utf8',
+  ).replace(/\r\n?/g, '\n');
 }
 
 export class WireGuardRelayStack extends cdk.Stack {

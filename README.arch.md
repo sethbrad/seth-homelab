@@ -1,9 +1,8 @@
 # seth-homelab Architecture
 
-Target architecture for `seth-homelab`: a lightweight cloud relay anchors the
-WireGuard mesh and public HTTPS ingress, a Raspberry Pi serves as the home
-DNS/Syncthing/gateway hub, and the home server runs TrueNAS SCALE hosting both
-Immich and primary home storage.
+Hybrid cloud + home lab topology: a Lightsail relay anchors the WireGuard mesh
+and public HTTPS ingress, a Raspberry Pi handles DNS/Syncthing/gateway duties,
+and a TrueNAS SCALE server hosts Immich and primary ZFS storage.
 
 ## System Topology
 
@@ -45,7 +44,7 @@ sequenceDiagram
     Relay-->>User: HTTPS response
 ```
 
-## WireGuard Mesh Addressing Plan (`10.8.0.0/24`)
+## WireGuard Mesh (`10.8.0.0/24`)
 
 | Node | WireGuard IP | Role |
 | --- | --- | --- |
@@ -54,66 +53,20 @@ sequenceDiagram
 | Remote Clients | `10.8.0.3+` (`/32` each) | Laptops/phones using VPN DNS and private services |
 | Home NAS (TrueNAS) | `10.8.0.4/32` | Immich app + ML + primary ZFS storage and backups |
 
-## Node Breakdown
+## Node Status
 
-### 1. Cloud Relay (`wireguard-relay/`)
+### 1. Cloud Relay ([`wireguard-relay/`](./wireguard-relay/README.md))
+- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `seth-minecraft-server.com`, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`).
+- **Next:** Run `pnpm run deploy`, push & run host scripts, install `Caddyfile` + `splash/`. Add `photos.seth-minecraft-server.com` once Immich is live.
 
-- **Implemented:**
-  - **AWS CDK (`lib/`):** Debian 12 Lightsail `nano_3_0` instance, static IP
-    (`RelayStaticIp`), TCP 80/443 + UDP 443 + UDP 51820 firewall rules, Route 53
-    DNS records (`seth-minecraft-server.com` `A` and `www` `CNAME`),
-    browser-only SSH (`lightsail-connect`), and frozen Day-0 WireGuard
-    bootstrap (`lib/wireguard-user-data.sh`, kept immutable so `cdk deploy`
-    never replaces a live instance).
-  - **Incremental scripts (`scripts/` & `splash/`):** Idempotent post-boot
-    scripts uploaded and run over WireGuard SSH: `01-install-caddy.sh` (native
-    Debian Caddy), `02-auto-updates.sh` (Debian `unattended-upgrades`), and
-    `03-status-page.sh` + `splash/` (60s systemd timer + SDS status landing
-    page at `seth-minecraft-server.com`).
-- **Remaining:**
-  - Deploy updated CDK ports & Route 53 records (`pnpm exec cdk deploy`), upload
-    and run the incremental scripts, copy `splash/` to `/var/www/splash/`, and
-    install `Caddyfile`.
-  - Add `photos.seth-minecraft-server.com` to CDK/Caddy once TrueNAS Immich is
-    live.
+### 2. Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md))
+- **Planned:** TrueNAS SCALE + ZFS pools + official Immich app (AVX2 CPU required), Avahi, Syncthing target, direct WireGuard peer (`10.8.0.4`).
+- **Next:** 3-2-1 backups (ZFS snapshots, Immich DB dumps, offsite sync).
 
-### 2. Home NAS — TrueNAS SCALE (`immich/`)
+### 3. Raspberry Pi ([`pihole/`](./pihole/README.md))
+- **Planned:** Avahi (`.local`), `wg-quick` (`10.8.0.2`), Pi-hole (LAN + optional VPN DNS), Syncthing master.
+- **Next:** Home LAN WireGuard gateway (IP forwarding + NAT/subnet route).
 
-- **Current / Planned:**
-  - **TrueNAS SCALE** with local ZFS pools and the official **Immich** app
-    (requires an AVX2-capable CPU; see [immich/README.md](./immich/README.md)).
-  - **Avahi** for LAN mDNS, **Syncthing** storage targets, and a direct
-    WireGuard peer (`10.8.0.4`) so the relay proxies to Immich in a single hop.
-- **Remaining:**
-  - Automated 3-2-1 backups (ZFS snapshots, Immich DB dumps, external/offsite
-    sync) and optional bandwidth/traffic monitoring.
-
-### 3. Raspberry Pi (`pihole/`)
-
-- **Current / Planned:**
-  - **Avahi** (`.local` mDNS), **`wg-quick`** tunnel (`10.8.0.2`), **Pi-hole**
-    (LAN + optional VPN DNS), and **Syncthing master**.
-- **Remaining:**
-  - Home LAN WireGuard gateway (IP forwarding + NAT/static route advertising the
-    home LAN subnet to remote VPN peers).
-
-## Possible Future Upgrade Paths
-
-- **Remote Machine Learning / Cloud Immich:** Offload Immich ML to a faster
-  host for bulk imports, or move Immich compute to a cloud VPS with originals
-  mounted from the Home NAS over WireGuard.
-- **Configuration Management (Ansible):** Keep CDK for cloud resources, TrueNAS
-  UI for NAS apps/ZFS, and incremental shell scripts while the host list is
-  small; introduce Ansible later if cross-host WireGuard/Caddy/Pi edits become
-  repetitive.
-
-## Repository Layout
-
-```text
-seth-homelab/
-├── README.md            # Top-level overview and links
-├── README.arch.md       # Architecture diagrams, IP plan, and node breakdown
-├── wireguard-relay/     # Lightsail CDK stack, incremental scripts, Caddyfile, SDS status page
-├── immich/              # TrueNAS Immich app setup & hardware notes
-└── pihole/              # Pi-hole LAN + optional WireGuard setup guide & config templates
-```
+## Future Options
+- **Immich offload:** Point Immich Remote ML at a faster host, or move Immich compute to a cloud VPS with NAS originals over WireGuard.
+- **Ansible:** Consider if cross-host WireGuard/Caddy/Pi management outgrows standalone scripts.

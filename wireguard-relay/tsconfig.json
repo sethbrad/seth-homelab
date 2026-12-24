@@ -1,30 +1,21 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "commonjs",
-    "lib": [
-      "es2022"
-    ],
-    "declaration": true,
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
     "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "inlineSourceMap": true,
-    "inlineSources": true,
-    "experimentalDecorators": true,
-    "skipLibCheck": true,
-    "types": [
-      "node"
-    ]
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
   },
-  "include": [
-    "bin/**/*.ts",
-    "lib/**/*.ts"
-  ]
+  "include": ["bin/**/*.ts", "lib/**/*.ts"]
 }
