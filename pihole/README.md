@@ -36,7 +36,7 @@ sudo cat /etc/wireguard/pi.pub
 ```
 
 - **On the relay** (Lightsail browser SSH): append the Pi peer from [`configs/relay-peers.conf.example`](./configs/relay-peers.conf.example) to `/etc/wireguard/wg0.conf` (keeping `[Interface]` intact), then run `sudo systemctl restart wg-quick@wg0`. Grab the relay pubkey with `sudo cat /etc/wireguard/server_public.key`.
-- **On the Pi:** create `/etc/wireguard/wg0.conf` from [`configs/pi-wg0.conf.example`](./configs/pi-wg0.conf.example) using `/etc/wireguard/pi.key`, the relay pubkey, and `WireGuardEndpoint` (`<RelayStaticIp>:51820`), then start it:
+- **On the Pi:** create `/etc/wireguard/wg0.conf` from [`configs/pi-wg0.conf.example`](./configs/pi-wg0.conf.example) using `/etc/wireguard/pi.key`, the relay pubkey, and `Endpoint = <domain>:51820` (Route 53 `A` record → `RelayStaticIp`), then start it:
   ```bash
   sudo chmod 600 /etc/wireguard/wg0.conf
   sudo systemctl enable --now wg-quick@wg0
@@ -49,7 +49,7 @@ Remote VPN clients can also reach Pi-hole's admin UI at `http://10.8.0.2/admin`.
 
 Generate a unique key pair per device (`umask 077; wg genkey > client.key; wg pubkey < client.key > client.pub` — never share private keys).
 
-- Configure the client from [`configs/remote-client-wg0.conf.example`](./configs/remote-client-wg0.conf.example) with `DNS = 10.8.0.2` and `AllowedIPs = 10.8.0.0/24` (split-tunnel VPN traffic only; add `PersistentKeepalive = 25` if behind NAT and needing inbound reachability).
+- Configure the client from [`configs/remote-client-wg0.conf.example`](./configs/remote-client-wg0.conf.example) with `Endpoint = <domain>:51820`, `DNS = 10.8.0.2`, and `AllowedIPs = 10.8.0.0/24` (split-tunnel VPN traffic only; add `PersistentKeepalive = 25` if behind NAT and needing inbound reachability).
 - Add each client's pubkey and unique `/32` peer block to `/etc/wireguard/wg0.conf` on the relay and restart `wg-quick@wg0`.
 
 ### 3. Verify

@@ -2,10 +2,12 @@
 
 Managed in two layers so host changes never recreate the VM or wipe WireGuard keys:
 
-1. **AWS CDK (`lib/`):** Debian 12 `nano_3_0` instance (`project=wireguard-relay`), static IP (`wireguard-relay-ip`), firewall, Route 53 (`seth-minecraft-server.com` `A`, `www` `CNAME`), and frozen Day-0 bootstrap ([`lib/wireguard-user-data.sh`](./lib/wireguard-user-data.sh)).
+1. **AWS CDK (`lib/`):** Debian 12 `nano_3_0` instance (`project=wireguard-relay`), static IP (`wireguard-relay-ip`), firewall, Route 53 (`<domain>` `A`, `www` `CNAME`), and frozen Day-0 bootstrap ([`lib/wireguard-user-data.sh`](./lib/wireguard-user-data.sh)).
 2. **Host scripts (`scripts/`):** Idempotent post-boot scripts run over SSH — Caddy, unattended upgrades, and the status probe.
 
 **Firewall:** UDP `51820` (WireGuard), TCP `80` (ACME/redirect), TCP+UDP `443` (HTTPS/HTTP3), TCP `22` (`lightsail-connect` only).
+
+**Peer endpoint:** `<domain>:51820` (unproxied Route 53 `A` record → `RelayStaticIp`; resolved by WireGuard when a peer starts its tunnel).
 
 The VM boots with no WireGuard peers; its private key stays at `/etc/wireguard/server_private.key` (never exported).
 
@@ -13,7 +15,7 @@ The VM boots with no WireGuard peers; its private key stays at `/etc/wireguard/s
 
 - Node.js 22.18+ and `pnpm`
 - AWS credentials (Lightsail + Route 53) and CDK bootstrapped in the target account/region
-- Existing Route 53 hosted zone for `seth-minecraft-server.com`
+- Existing Route 53 hosted zone for `<domain>`
 
 ## Deploy (CDK)
 
@@ -29,7 +31,7 @@ pnpm run deploy
 
 > Remove any pre-existing manual `A`/`AAAA` (apex) or `CNAME` (`www`) records in Route 53 before the first deploy. For offline `pnpm synth`, pass `$env:HOSTED_ZONE_ID = "Z..."` or `pnpm synth -- -c hostedZoneId=Z...`.
 
-Outputs: `RelayStaticIp`, `WireGuardEndpoint`. Tear down with `pnpm exec cdk destroy`.
+Outputs: `RelayStaticIp`, `WireGuardEndpoint` (raw IP fallback; peers should normally use `<domain>:51820`). Tear down with `pnpm exec cdk destroy`.
 
 ## Host Setup (`scripts/`)
 

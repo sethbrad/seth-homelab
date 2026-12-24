@@ -29,8 +29,9 @@ IMMICH_ENABLED="false"
 IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
 
-# Minecraft Server — on-demand ECS (never auto-probed so it does not wake the task)
-MINECRAFT_PUBLIC_URL="https://minecraft.seth-minecraft-server.com"
+# Minecraft Server — on-demand ECS (never auto-probed so it does not wake the task;
+# game client address only — does not serve a webpage)
+MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
 EOF
   chmod 644 /etc/homelab-status.conf
 fi
@@ -46,7 +47,7 @@ PI_WG_IP="10.8.0.2"
 IMMICH_ENABLED="false"
 IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
-MINECRAFT_PUBLIC_URL="https://minecraft.seth-minecraft-server.com"
+MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
 OUTPUT_PATH="/var/www/splash/status.json"
 
 if [ -f /etc/homelab-status.conf ]; then
@@ -130,10 +131,11 @@ cat > "$tmp_file" <<JSON
     {
       "id": "minecraft",
       "name": "Minecraft",
-      "description": "On-demand game server (wakes on join)",
+      "description": "On-demand game server — connect in Minecraft client at $(json_escape "$MINECRAFT_HOST") (no webpage)",
       "status": "on-demand",
       "latency_ms": null,
-      "url": "$(json_escape "$MINECRAFT_PUBLIC_URL")"
+      "url": null,
+      "access_label": "mc client"
     },
     {
       "id": "immich",

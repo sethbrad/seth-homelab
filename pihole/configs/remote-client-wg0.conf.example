@@ -6,6 +6,6 @@ DNS = 10.8.0.2
 [Peer]
 # Lightsail relay
 PublicKey = <RELAY_PUBLIC_KEY>
-Endpoint = <LIGHTSAIL_STATIC_IP>:51820
+Endpoint = <domain>:51820
 AllowedIPs = 10.8.0.0/24
 PersistentKeepalive = 25

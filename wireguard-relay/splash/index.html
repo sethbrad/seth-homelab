@@ -64,7 +64,6 @@
     <!-- Shared SDS Top Navigation -->
     <sds-nav id="top-nav" brand="seth-homelab" href="/" status-label="probing services" status-tone="idle">
       <a href="/" aria-current="page">status</a>
-      <a id="nav-minecraft" href="https://minecraft.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">minecraft</a>
       <a id="nav-photos" href="https://photos.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">photos</a>
       <sds-button slot="actions" size="sm" id="theme-btn">theme</sds-button>
     </sds-nav>
@@ -117,15 +116,16 @@
               Public service index and live availability overview. Automated checks refresh every
               60 seconds; internal management dashboards remain private on the local network.
             </p>
+            <p class="sds-muted" style="margin-top: var(--sds-space-2); margin-bottom: 0;">
+              <strong>Minecraft:</strong> connect in the Minecraft client at
+              <code>minecraft.seth-minecraft-server.com</code> (wakes on join — the subdomain does not serve a webpage).
+            </p>
           </div>
         </div>
 
         <hr class="sds-divider" style="margin: 0;" />
 
         <div class="sds-row">
-          <sds-button id="minecraft-cta" variant="primary" size="sm" href="https://minecraft.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">
-            minecraft
-          </sds-button>
           <sds-button id="photos-cta" size="sm" href="https://photos.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">
             photos (planned)
           </sds-button>
@@ -157,9 +157,7 @@
     const tbody = document.getElementById('svc-body');
     const footerUpdated = document.getElementById('footer-updated');
     const overviewHeading = document.getElementById('overview-heading');
-    const navMinecraft = document.getElementById('nav-minecraft');
     const navPhotos = document.getElementById('nav-photos');
-    const minecraftCta = document.getElementById('minecraft-cta');
     const photosCta = document.getElementById('photos-cta');
 
     function currentTheme() {
@@ -289,13 +287,7 @@
       panelEl.setAttribute('meta', timing.short);
       footerUpdated.textContent = timing.full;
 
-      // Sync top nav & CTA links with public URLs in status.json
-      const mcSvc = services.find((s) => s.id === 'minecraft' || (s.name || '').toLowerCase().includes('minecraft'));
-      const mcUrl = safeHttpsUrl(mcSvc && mcSvc.url);
-      if (mcUrl) {
-        navMinecraft.href = mcUrl;
-        minecraftCta.setAttribute('href', mcUrl);
-      }
+      // Sync top nav & CTA links with public web URLs in status.json
       const immichSvc = services.find((s) => s.id === 'immich' || (s.name || '').toLowerCase().includes('immich'));
       const immichUrl = safeHttpsUrl(immichSvc && immichSvc.url);
       if (immichUrl) {
@@ -352,10 +344,11 @@
           tdRtt.textContent = '—';
         }
 
-        // Access (public link vs private lan/vpn tag)
+        // Access (public web link vs non-web / private tag)
         const tdAccess = document.createElement('td');
         tdAccess.className = 'sds-num';
-        const publicUrl = safeHttpsUrl(svc.url);
+        const isMinecraft = svc.id === 'minecraft';
+        const publicUrl = isMinecraft ? null : safeHttpsUrl(svc.url);
         if (publicUrl) {
           const link = document.createElement('a');
           link.href = publicUrl;
@@ -366,7 +359,7 @@
         } else {
           const scope = document.createElement('sds-badge');
           scope.setAttribute('bracketed', '');
-          scope.textContent = 'lan/vpn';
+          scope.textContent = svc.access_label || (isMinecraft ? 'mc client' : 'lan/vpn');
           tdAccess.appendChild(scope);
         }
 

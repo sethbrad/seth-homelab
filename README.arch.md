@@ -37,7 +37,7 @@ sequenceDiagram
     participant Relay as Cloud Relay (Caddy + WG)
     participant NAS as Home NAS / TrueNAS (10.8.0.4)
 
-    User->>Relay: HTTPS request (photos.seth-minecraft-server.com)
+    User->>Relay: HTTPS request (photos.<domain>)
     Relay->>NAS: Proxy over WireGuard (10.8.0.4:<immich-port>)
     NAS->>NAS: Immich app (local Postgres / Valkey / ML / ZFS media)
     NAS-->>Relay: HTTP response
@@ -48,7 +48,7 @@ sequenceDiagram
 
 | Node | WireGuard IP | Role |
 | --- | --- | --- |
-| Cloud Relay (Lightsail) | `10.8.0.1/24` | WireGuard hub, static IP, Caddy HTTPS ingress & status page |
+| Cloud Relay (Lightsail) | `10.8.0.1/24` | WireGuard hub (`<domain>:51820`), static IP, Caddy HTTPS ingress & status page |
 | Raspberry Pi | `10.8.0.2/24` | Pi-hole DNS, Syncthing master, planned home LAN gateway |
 | Remote Clients | `10.8.0.3+` (`/32` each) | Laptops/phones using VPN DNS and private services |
 | Home NAS (TrueNAS) | `10.8.0.4/32` | Immich app + ML + primary ZFS storage and backups |
@@ -56,8 +56,8 @@ sequenceDiagram
 ## Node Status
 
 ### 1. Cloud Relay ([`wireguard-relay/`](./wireguard-relay/README.md))
-- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `seth-minecraft-server.com`, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`).
-- **Next:** Run `pnpm run deploy`, push & run host scripts, install `Caddyfile` + `splash/`. Add `photos.seth-minecraft-server.com` once Immich is live.
+- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `<domain>`, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`).
+- **Next:** Run `pnpm run deploy`, push & run host scripts, install `Caddyfile` + `splash/`. Add `photos.<domain>` once Immich is live.
 
 ### 2. Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md))
 - **Planned:** TrueNAS SCALE + ZFS pools + official Immich app (AVX2 CPU required), Avahi, Syncthing target, direct WireGuard peer (`10.8.0.4`).
