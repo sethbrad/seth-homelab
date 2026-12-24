@@ -48,22 +48,40 @@ cd ~/relay-deploy
 sudo bash scripts/01-install-caddy.sh
 sudo bash scripts/02-auto-updates.sh
 sudo bash scripts/03-status-page.sh
+
+# Copy static status page (preserves /var/www/splash/status.json)
+sudo cp -r splash/. /var/www/splash/
+sudo chmod -R a+rX /var/www/splash
+
+# Install Caddyfile, format/validate, and enable Caddy (01-install-caddy.sh leaves it disabled)
+sudo install -m 644 Caddyfile /etc/caddy/Caddyfile
+sudo caddy fmt --overwrite /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy
+
+# Verify Caddy & TLS certs
+sudo systemctl status caddy --no-pager
+sudo journalctl -u caddy -n 30 --no-pager
 ```
+
+### Routine Updates (No Script Re-Runs Needed)
+
+`01`–`03` and `cdk deploy` are one-time setup. For later edits (after `scp` or `git pull` on the relay):
+
+- **`splash/` only** *(static files update immediately — no Caddy reload needed)*:
+  ```bash
+  sudo cp -r ~/relay-deploy/splash/. /var/www/splash/
+  ```
+- **`Caddyfile` only** *(format, validate, zero-downtime reload)*:
+  ```bash
+  sudo install -m 644 ~/relay-deploy/Caddyfile /etc/caddy/Caddyfile && sudo caddy fmt --overwrite /etc/caddy/Caddyfile && sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+  ```
 
 ### Scripts
 
-- **`01-install-caddy.sh`** — Installs Debian-native Caddy, creates `/var/www/splash`, preserves existing `Caddyfile`, leaves `caddy` disabled until DNS is live. Once deployed:
-  ```bash
-  sudo install -m 644 ~/relay-deploy/Caddyfile /etc/caddy/Caddyfile
-  sudo caddy validate --config /etc/caddy/Caddyfile
-  sudo systemctl enable --now caddy   # later edits: sudo systemctl reload caddy
-  ```
+- **`01-install-caddy.sh`** — Installs Debian-native Caddy, creates `/var/www/splash`, preserves any customized `/etc/caddy/Caddyfile`, and leaves `caddy` disabled until you install `Caddyfile` and start it above.
 - **`02-auto-updates.sh`** — Configures `unattended-upgrades` (`/etc/apt/apt.conf.d/20auto-upgrades`, `52unattended-upgrades-local`) for Debian 12 updates, autoremove, and `09:00` UTC reboots when required. Test with `sudo unattended-upgrade --dry-run -v`.
-- **`03-status-page.sh` + `splash/`** — Installs `/usr/local/bin/homelab-status-probe.sh` + 60s `homelab-status.timer` writing `/var/www/splash/status.json` (no internal IPs; Minecraft stays static `on-demand` so ECS isn't woken; edit `/etc/homelab-status.conf` to toggle `IMMICH_ENABLED="true"` or targets). Deploy static assets (preserves `status.json`):
-  ```bash
-  sudo cp -r ~/relay-deploy/splash/. /var/www/splash/
-  sudo chmod -R a+rX /var/www/splash
-  ```
+- **`03-status-page.sh` + `splash/`** — Installs `/usr/local/bin/homelab-status-probe.sh` + 60s `homelab-status.timer` writing `/var/www/splash/status.json` (no internal IPs; Minecraft stays static `on-demand` so ECS isn't woken; edit `/etc/homelab-status.conf` to toggle `IMMICH_ENABLED="true"` or targets).
 
 ### Optional: Scoped Agent SSH
 

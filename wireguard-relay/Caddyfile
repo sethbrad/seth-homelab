@@ -1,27 +1,24 @@
 # Reverse proxy & static landing/status site config for the Lightsail relay (/etc/caddy/Caddyfile).
-# The apex domain serves the homelab landing & status page from /var/www/splash;
-# subdomains route to public homelab services over WireGuard.
-#
-# Deploy changes from your workstation over WireGuard SSH (PowerShell):
-#   Get-Content -Raw .\Caddyfile | ssh admin@10.8.0.1 "sudo tee /etc/caddy/Caddyfile > /dev/null && sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy"
+# Format on the relay with: sudo caddy fmt --overwrite /etc/caddy/Caddyfile
 
 # --- Root landing & status page ---
 seth-minecraft-server.com {
-    root * /var/www/splash
-    encode zstd gzip
-    header {
-        Strict-Transport-Security "max-age=31536000"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
-        Referrer-Policy "no-referrer"
-        Permissions-Policy "camera=(), microphone=(), geolocation=()"
-    }
-    header /status.json Cache-Control "no-store"
-    file_server
+	root * /var/www/splash
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-DNS-Prefetch-Control "off"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	header /status.json Cache-Control "no-store"
+	file_server
 }
 
 www.seth-minecraft-server.com {
-    redir https://seth-minecraft-server.com{uri} permanent
+	redir https://seth-minecraft-server.com{uri} permanent
 }
 
 # --- Homelab services (subdomains over WireGuard) ---
@@ -32,10 +29,10 @@ www.seth-minecraft-server.com {
 # TrueNAS SCALE Immich app default port is 30041 (use 2283 if customized).
 #
 # photos.seth-minecraft-server.com {
-#     reverse_proxy 10.8.0.4:30041 {
-#         transport http {
-#             dial_timeout 5s
-#             response_header_timeout 300s
-#         }
-#     }
+# 	reverse_proxy 10.8.0.4:30041 {
+# 		transport http {
+# 			dial_timeout 5s
+# 			response_header_timeout 300s
+# 		}
+# 	}
 # }

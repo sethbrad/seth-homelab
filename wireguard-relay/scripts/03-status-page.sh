@@ -67,20 +67,20 @@ probe_ping() {
   if out="$(ping -c 1 -W 2 "$ip" 2>/dev/null)"; then
     ms="$(printf '%s\n' "$out" | awk -F'time=' 'NF>1 { split($2, a, " "); printf "%d", a[1] + 0.5; exit }')"
     if [ -n "$ms" ]; then
-      printf 'up %s' "$ms"
+      printf 'up %s\n' "$ms"
     else
-      printf 'up null'
+      printf 'up null\n'
     fi
   else
-    printf 'down null'
+    printf 'down null\n'
   fi
 }
 
 # 1. Cloud Relay (local WireGuard + Caddy systemd services)
 wg_up=0
 caddy_up=0
-systemctl is-active --quiet wg-quick@wg0 && wg_up=1
-systemctl is-active --quiet caddy && caddy_up=1
+if systemctl is-active --quiet wg-quick@wg0; then wg_up=1; fi
+if systemctl is-active --quiet caddy; then caddy_up=1; fi
 if [ "$wg_up" -eq 1 ] && [ "$caddy_up" -eq 1 ]; then
   relay_status="up"
 elif [ "$wg_up" -eq 1 ] || [ "$caddy_up" -eq 1 ]; then
