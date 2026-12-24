@@ -57,9 +57,9 @@ sequenceDiagram
 
 ### 1. Cloud Relay ([`wireguard-relay/`](./wireguard-relay/README.md))
 
-- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `<domain>`, SSM hybrid role, frozen Day-0 WireGuard bootstrap) and idempotent host scripts (`01-install-caddy.sh`, `02-auto-updates.sh`, `03-status-page.sh` + `splash/`, `04-install-ssm.sh`).
-- **Maintenance:** Connect via **SSM (`pnpm ssm`)** or **CloudShell** and run updates from a local clone of this repo on the relay (`git pull`).
-- **Next:** Register SSM (`pnpm ssm:activate` + `04-install-ssm.sh`), add `photos.<domain>` once Immich is live.
+- **Done:** CDK stack (`nano_3_0` Debian 12, static IP, ports 80/443/51820 + `lightsail-connect` SSH, Route 53 `A`/`CNAME` for `<domain>`, SSM hybrid role, frozen Day-0 WireGuard bootstrap), portable host scripts (`bootstrap.sh`, `deploy.sh`, `status-probe.sh`, `install-ssm.sh` + `splash/`), and zero-credential GitHub Actions CI.
+- **CD & Access:** Pull-based 5-minute `systemd` timer (`homelab-deploy.timer` on `/opt/seth-homelab`) auto-applies `master` updates; ad-hoc interactive shells via **SSM (`pnpm ssm`)** or **CloudShell**.
+- **Next:** Run `bootstrap.sh` on the relay to switch over to `/opt/seth-homelab` + auto-deploy; add `photos.<domain>` once Immich is live.
 
 ### 2. Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md))
 

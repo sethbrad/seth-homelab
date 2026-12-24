@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint Markdown
+        run: pnpm lint:md
+
+      - name: Typecheck wireguard-relay
+        run: pnpm --filter wireguard-relay build
+
+      - name: Synth CDK stack (offline)
+        env:
+          HOSTED_ZONE_ID: Z00000000000000000000
+        run: pnpm --filter wireguard-relay synth > /dev/null
+
+      - name: Lint host shell scripts
+        run: shellcheck wireguard-relay/scripts/*.sh

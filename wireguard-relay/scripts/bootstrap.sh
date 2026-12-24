@@ -1,0 +1,135 @@
+#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Please run as root (e.g. sudo bash $0)" >&2
+  exit 1
+fi
+
+REPO_URL="${HOMELAB_REPO_URL:-https://github.com/sethbrad/seth-homelab.git}"
+REPO_DIR="${HOMELAB_REPO_DIR:-/opt/seth-homelab}"
+BRANCH="${HOMELAB_BRANCH:-master}"
+SCRIPTS_DIR="${REPO_DIR}/wireguard-relay/scripts"
+
+# 1. Install base packages
+apt-get update
+apt-get install -y caddy unattended-upgrades git curl iputils-ping
+
+# 2. Ensure repo checkout at /opt/seth-homelab
+if [ ! -d "${REPO_DIR}/.git" ]; then
+  git clone --branch "$BRANCH" "$REPO_URL" "$REPO_DIR"
+else
+  git -c "safe.directory=${REPO_DIR}" -C "$REPO_DIR" fetch --quiet origin "$BRANCH"
+  git -c "safe.directory=${REPO_DIR}" -C "$REPO_DIR" reset --hard --quiet "origin/${BRANCH}"
+fi
+
+# 3. Configure unattended security & stable updates (09:00 UTC reboot if required)
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::AutocleanInterval "7";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+
+cat > /etc/apt/apt.conf.d/52unattended-upgrades-local <<'EOF'
+Unattended-Upgrade::Origins-Pattern {
+    "origin=Debian,codename=${distro_codename}-updates";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-New-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "09:00";
+EOF
+chmod 644 /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/52unattended-upgrades-local
+systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+
+# 4. Prepare web root and default status probe config (preserve customizations)
+install -d -m 755 /var/www/splash
+if [ ! -f /etc/homelab-status.conf ]; then
+  cat > /etc/homelab-status.conf <<'EOF'
+SITE_TITLE="Seth's Homelab"
+NAS_WG_IP="10.8.0.4"
+PI_WG_IP="10.8.0.2"
+IMMICH_ENABLED="false"
+IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
+IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
+MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
+EOF
+  chmod 644 /etc/homelab-status.conf
+fi
+
+# 5. Install systemd timers executing scripts directly from /opt/seth-homelab
+cat > /etc/systemd/system/homelab-status.service <<EOF
+[Unit]
+Description=Probe homelab services and write /var/www/splash/status.json
+After=network-online.target wg-quick@wg0.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash ${SCRIPTS_DIR}/status-probe.sh
+ProtectSystem=strict
+ReadWritePaths=/var/www/splash
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+EOF
+
+cat > /etc/systemd/system/homelab-status.timer <<'EOF'
+[Unit]
+Description=Run homelab status probe every 60 seconds
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+EOF
+
+cat > /etc/systemd/system/homelab-deploy.service <<EOF
+[Unit]
+Description=Pull and apply seth-homelab relay updates from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOMELAB_REPO_DIR=${REPO_DIR}
+Environment=HOMELAB_BRANCH=${BRANCH}
+ExecStart=/bin/bash ${SCRIPTS_DIR}/deploy.sh
+EOF
+
+cat > /etc/systemd/system/homelab-deploy.timer <<'EOF'
+[Unit]
+Description=Check for seth-homelab relay updates every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+chmod 644 /etc/systemd/system/homelab-status.service \
+  /etc/systemd/system/homelab-status.timer \
+  /etc/systemd/system/homelab-deploy.service \
+  /etc/systemd/system/homelab-deploy.timer
+
+# Remove legacy copied binaries if migrating from an older setup
+rm -f /usr/local/bin/homelab-status-probe.sh /usr/local/bin/homelab-deploy.sh
+
+systemctl daemon-reload
+systemctl enable --now homelab-status.timer homelab-deploy.timer
+
+# 6. Apply splash/ + Caddyfile and generate initial status.json immediately
+HOMELAB_REPO_DIR="$REPO_DIR" HOMELAB_BRANCH="$BRANCH" bash "${SCRIPTS_DIR}/deploy.sh" --force
+bash "${SCRIPTS_DIR}/status-probe.sh"
+
+echo "Relay bootstrap complete."

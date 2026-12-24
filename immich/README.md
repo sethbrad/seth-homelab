@@ -18,7 +18,7 @@ See [../README.arch.md](../README.arch.md) for topology and the WireGuard IP pla
 3. **WireGuard (`10.8.0.4/32`):** Peer TrueNAS directly with the Lightsail relay (`10.8.0.1`, endpoint `<domain>:51820`) for single-hop proxying. Do not port-forward on the home router.
 4. **Caddy + DNS:**
    - Add `photos.<domain>` (`A` → `RelayStaticIp`) in CDK/Route 53.
-   - Uncomment the `photos` block in [../wireguard-relay/Caddyfile](../wireguard-relay/Caddyfile), pull on the relay (via SSM or CloudShell), install to `/etc/caddy/Caddyfile`, and reload Caddy.
+   - Uncomment the `photos` block in [../wireguard-relay/Caddyfile](../wireguard-relay/Caddyfile) and push to `master` (`homelab-deploy.timer` validates and reloads Caddy automatically).
    - Set `IMMICH_ENABLED="true"` in `/etc/homelab-status.conf` on the relay.
 5. **Backups (TBD):** Immich DB dumps (`backups` dataset), ZFS snapshots, and offsite 3-2-1 sync (external drive / B2 / S3).
 

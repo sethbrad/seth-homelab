@@ -1,45 +1,5 @@
 #!/bin/bash
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
-
-if [ "$(id -u)" -ne 0 ]; then
-  echo "Please run as root (e.g. sudo bash $0)" >&2
-  exit 1
-fi
-
-# Ensure probe tools are present (tiny, no background daemons)
-apt-get update
-apt-get install -y curl iputils-ping
-
-# Ensure static web root exists
-install -d -m 755 /var/www/splash
-
-# Install default probe configuration (preserve customizations on re-runs)
-if [ ! -f /etc/homelab-status.conf ]; then
-  cat > /etc/homelab-status.conf <<'EOF'
-# Configuration for /usr/local/bin/homelab-status-probe.sh
-SITE_TITLE="Seth's Homelab"
-
-# Internal WireGuard targets (never exposed in status.json)
-NAS_WG_IP="10.8.0.4"
-PI_WG_IP="10.8.0.2"
-
-# Immich Photos (set IMMICH_ENABLED="true" once TrueNAS Immich is live)
-IMMICH_ENABLED="false"
-IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
-IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
-
-# Minecraft Server — on-demand ECS (never auto-probed so it does not wake the task;
-# game client address only — does not serve a webpage)
-MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
-EOF
-  chmod 644 /etc/homelab-status.conf
-fi
-
-# Install lightweight probe script (runs via systemd timer; 0 MB resident RAM)
-cat > /usr/local/bin/homelab-status-probe.sh <<'EOF'
-#!/bin/bash
-set -euo pipefail
 
 SITE_TITLE="Seth's Homelab"
 NAS_WG_IP="10.8.0.4"
@@ -63,23 +23,17 @@ json_escape() {
 }
 
 probe_ping() {
-  local ip="$1"
   local out ms
-  if out="$(ping -c 1 -W 2 "$ip" 2>/dev/null)"; then
+  if out="$(ping -c 1 -W 2 "$1" 2>/dev/null)"; then
     ms="$(printf '%s\n' "$out" | awk -F'time=' 'NF>1 { split($2, a, " "); printf "%d", a[1] + 0.5; exit }')"
-    if [ -n "$ms" ]; then
-      printf 'up %s\n' "$ms"
-    else
-      printf 'up null\n'
-    fi
+    printf 'up %s\n' "${ms:-null}"
   else
     printf 'down null\n'
   fi
 }
 
-# 1. Cloud Relay (local WireGuard + Caddy systemd services)
-wg_up=0
-caddy_up=0
+# 1. Edge Relay (WireGuard + Caddy systemd services)
+wg_up=0; caddy_up=0
 if systemctl is-active --quiet wg-quick@wg0; then wg_up=1; fi
 if systemctl is-active --quiet caddy; then caddy_up=1; fi
 if [ "$wg_up" -eq 1 ] && [ "$caddy_up" -eq 1 ]; then
@@ -106,19 +60,15 @@ else
   immich_desc="Self-hosted photo & video library (not live yet)"
 fi
 
-# 3. Home NAS (ICMP over WireGuard)
+# 3. Home NAS & Raspberry Pi (ICMP over WireGuard)
 read -r nas_status nas_ms < <(probe_ping "$NAS_WG_IP")
-
-# 4. Home Gateway & DNS (Raspberry Pi ICMP over WireGuard)
 read -r pi_status pi_ms < <(probe_ping "$PI_WG_IP")
 
-generated_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 tmp_file="${OUTPUT_PATH}.tmp"
-
 cat > "$tmp_file" <<JSON
 {
   "site_title": "$(json_escape "$SITE_TITLE")",
-  "generated_at": "$generated_at",
+  "generated_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "services": [
     {
       "id": "relay",
@@ -167,42 +117,3 @@ JSON
 
 chmod 644 "$tmp_file"
 mv -f "$tmp_file" "$OUTPUT_PATH"
-EOF
-chmod 755 /usr/local/bin/homelab-status-probe.sh
-
-# Systemd oneshot service + 60-second timer
-cat > /etc/systemd/system/homelab-status.service <<'EOF'
-[Unit]
-Description=Probe homelab services and write /var/www/splash/status.json
-After=network-online.target wg-quick@wg0.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/homelab-status-probe.sh
-ProtectSystem=strict
-ReadWritePaths=/var/www/splash
-ProtectHome=true
-PrivateTmp=true
-NoNewPrivileges=true
-EOF
-chmod 644 /etc/systemd/system/homelab-status.service
-
-cat > /etc/systemd/system/homelab-status.timer <<'EOF'
-[Unit]
-Description=Run homelab status probe every 60 seconds
-
-[Timer]
-OnBootSec=15s
-OnUnitActiveSec=60s
-AccuracySec=5s
-
-[Install]
-WantedBy=timers.target
-EOF
-chmod 644 /etc/systemd/system/homelab-status.timer
-
-systemctl daemon-reload
-systemctl enable --now homelab-status.timer
-/usr/local/bin/homelab-status-probe.sh
-
-echo "Homelab status probe installed and /var/www/splash/status.json generated."
