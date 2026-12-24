@@ -60,7 +60,8 @@ sequenceDiagram
 
 - **Implemented:**
   - **AWS CDK (`lib/`):** Debian 12 Lightsail `nano_3_0` instance, static IP
-    (`RelayStaticIp`), TCP 80/443 + UDP 443 + UDP 51820 firewall rules,
+    (`RelayStaticIp`), TCP 80/443 + UDP 443 + UDP 51820 firewall rules, Route 53
+    DNS records (`seth-minecraft-server.com` `A` and `www` `CNAME`),
     browser-only SSH (`lightsail-connect`), and frozen Day-0 WireGuard
     bootstrap (`lib/wireguard-user-data.sh`, kept immutable so `cdk deploy`
     never replaces a live instance).
@@ -70,11 +71,11 @@ sequenceDiagram
     `03-status-page.sh` + `splash/` (60s systemd timer + SDS status landing
     page at `seth-minecraft-server.com`).
 - **Remaining:**
-  - Deploy updated CDK ports (`cdk deploy`), upload and run the incremental
-    scripts, copy `splash/` to `/var/www/splash/`, and install `Caddyfile`.
-  - Point `seth-minecraft-server.com` and `www.seth-minecraft-server.com` `A`
-    records to `RelayStaticIp` (and `photos.seth-minecraft-server.com` once
-    Immich is live).
+  - Deploy updated CDK ports & Route 53 records (`pnpm exec cdk deploy`), upload
+    and run the incremental scripts, copy `splash/` to `/var/www/splash/`, and
+    install `Caddyfile`.
+  - Add `photos.seth-minecraft-server.com` to CDK/Caddy once TrueNAS Immich is
+    live.
 
 ### 2. Home NAS — TrueNAS SCALE (`immich/`)
 

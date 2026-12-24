@@ -4,11 +4,13 @@ This directory manages the Lightsail relay in two layers so you can add
 services incrementally without recreating the VM:
 
 1. **AWS CDK (`lib/`):** Provisions the Debian 12 `nano_3_0` Lightsail
-   instance, static IP (`wireguard-relay-ip`), firewall ports, and the frozen
-   Day-0 WireGuard bootstrap ([lib/wireguard-user-data.sh](./lib/wireguard-user-data.sh)).
+   instance, static IP (`wireguard-relay-ip`), firewall ports, Route 53 DNS
+   records (`seth-minecraft-server.com` `A` → static IP and
+   `www.seth-minecraft-server.com` `CNAME` → apex), and the frozen Day-0
+   WireGuard bootstrap ([lib/wireguard-user-data.sh](./lib/wireguard-user-data.sh)).
    Because `wireguard-user-data.sh` stays frozen, future `cdk deploy` runs
-   (such as opening firewall ports) update the instance in place instead of
-   replacing it and wiping WireGuard keys/peers.
+   update ports and DNS in place instead of replacing the instance and wiping
+   WireGuard keys/peers.
 2. **Incremental host scripts (`scripts/`):** Standalone, idempotent scripts
    you run on the relay over SSH as you add capabilities:
    - [`scripts/01-install-caddy.sh`](./scripts/01-install-caddy.sh) — Caddy reverse proxy & `/var/www/splash` web root
@@ -39,8 +41,9 @@ making Pi-hole available over the VPN, see
 
 ## Requirements
 
-- Node.js and npm
-- AWS CLI credentials configured for an account with Lightsail permissions
+- Node.js and `pnpm`
+- AWS CLI credentials configured for an account with Lightsail and Route 53 permissions
+- Existing Route 53 hosted zone for `seth-minecraft-server.com`
 - AWS CDK bootstrap completed in the target account and region
 
 ## Deploy Infrastructure (CDK)
@@ -48,8 +51,8 @@ making Pi-hole available over the VPN, see
 From this directory, install dependencies and build:
 
 ```powershell
-npm.cmd install
-npm.cmd run build
+pnpm install
+pnpm run build
 ```
 
 Set `CDK_DEFAULT_REGION` to a region that supports Lightsail, then bootstrap
@@ -57,11 +60,22 @@ CDK if needed and deploy:
 
 ```powershell
 $env:CDK_DEFAULT_REGION = "us-east-1"
-npx.cmd cdk bootstrap
-npx.cmd cdk deploy
+pnpm exec cdk bootstrap
+pnpm exec cdk diff
+pnpm exec cdk deploy
 ```
 
-The stack outputs `RelayStaticIp` (for DNS `A` records) and `WireGuardEndpoint`.
+> **Route 53 note:** The stack looks up the existing `seth-minecraft-server.com`
+> hosted zone automatically via `HostedZone.fromLookup` (or you can pass an
+> explicit ID via `$env:HOSTED_ZONE_ID = "Z..."` or `-c hostedZoneId=Z...` for
+> offline `cdk synth`). Before the first deploy, check Route 53 and remove any
+> pre-existing manual `A`/`AAAA` record on `seth-minecraft-server.com` or
+> `CNAME` on `www.seth-minecraft-server.com` so CloudFormation can take
+> ownership without a conflict.
+
+The stack manages `seth-minecraft-server.com` (`A`) and
+`www.seth-minecraft-server.com` (`CNAME`), and outputs `RelayStaticIp` and
+`WireGuardEndpoint`.
 
 ## Incremental Setup Scripts (`scripts/`)
 
@@ -133,9 +147,10 @@ third-party APT repos), creates `/var/www/splash`, replaces the stock welcome
 page with a safe placeholder `/etc/caddy/Caddyfile` (preserving any existing
 custom `Caddyfile` on re-runs), and leaves `caddy` disabled until DNS is ready.
 
-1. Create DNS **`A` records** pointing to the `RelayStaticIp` output:
-   - `seth-minecraft-server.com` and `www.seth-minecraft-server.com` → `RelayStaticIp` (landing & status page)
-   - `photos.seth-minecraft-server.com` → `RelayStaticIp` (once TrueNAS Immich is live; if using Cloudflare DNS, set it to **DNS only / grey cloud** so Cloudflare's 100 MB free-tier upload limit does not break large Immich video uploads)
+1. Deploy the CDK stack (`pnpm exec cdk deploy`) so Route 53 points
+   `seth-minecraft-server.com` (`A`) and `www.seth-minecraft-server.com`
+   (`CNAME`) to `RelayStaticIp`. *(Once TrueNAS Immich is live, add
+   `photos.seth-minecraft-server.com` to the CDK stack as well.)*
 2. Copy `Caddyfile` into place on the relay, validate, and enable Caddy:
 
    ```bash
@@ -197,7 +212,7 @@ sudo chmod -R a+rX /var/www/splash
 To delete the stack and its Lightsail resources:
 
 ```powershell
-npx.cmd cdk destroy
+pnpm exec cdk destroy
 ```
 
 Lightsail charges apply while the instance and static IP are allocated.

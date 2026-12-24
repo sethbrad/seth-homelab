@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Construct } from 'constructs';
 import * as lightsail from 'aws-cdk-lib/aws-lightsail';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+
+const DOMAIN_NAME = 'seth-minecraft-server.com';
 
 function wireGuardUserData(): string {
   return readFileSync(join(__dirname, 'wireguard-user-data.sh'), 'utf8').replace(
@@ -72,6 +75,32 @@ export class WireGuardRelayStack extends cdk.Stack {
     const staticIp = new lightsail.CfnStaticIp(this, 'WireGuardStaticIp', {
       staticIpName: 'wireguard-relay-ip',
       attachedTo: instance.ref,
+    });
+
+    const explicitZoneId =
+      (this.node.tryGetContext('hostedZoneId') as string | undefined) ??
+      process.env.HOSTED_ZONE_ID;
+
+    const hostedZone = explicitZoneId
+      ? route53.HostedZone.fromHostedZoneAttributes(this, 'RelayHostedZone', {
+          hostedZoneId: explicitZoneId,
+          zoneName: DOMAIN_NAME,
+        })
+      : route53.HostedZone.fromLookup(this, 'RelayHostedZone', {
+          domainName: DOMAIN_NAME,
+        });
+
+    new route53.ARecord(this, 'RelayApexRecord', {
+      zone: hostedZone,
+      target: route53.RecordTarget.fromIpAddresses(staticIp.attrIpAddress),
+      ttl: cdk.Duration.minutes(5),
+    });
+
+    new route53.CnameRecord(this, 'RelayWwwRecord', {
+      zone: hostedZone,
+      recordName: 'www',
+      domainName: DOMAIN_NAME,
+      ttl: cdk.Duration.minutes(5),
     });
 
     new cdk.CfnOutput(this, 'RelayStaticIp', {
