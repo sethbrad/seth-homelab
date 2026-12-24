@@ -33,6 +33,30 @@ export class WireGuardRelayStack extends cdk.Stack {
           },
           {
             accessDirection: 'inbound',
+            accessFrom: 'Anywhere (0.0.0.0/0)',
+            accessType: 'Public',
+            fromPort: 80,
+            toPort: 80,
+            protocol: 'tcp',
+          },
+          {
+            accessDirection: 'inbound',
+            accessFrom: 'Anywhere (0.0.0.0/0)',
+            accessType: 'Public',
+            fromPort: 443,
+            toPort: 443,
+            protocol: 'tcp',
+          },
+          {
+            accessDirection: 'inbound',
+            accessFrom: 'Anywhere (0.0.0.0/0)',
+            accessType: 'Public',
+            fromPort: 443,
+            toPort: 443,
+            protocol: 'udp',
+          },
+          {
+            accessDirection: 'inbound',
             accessFrom: 'Custom',
             accessType: 'Public',
             cidrListAliases: ['lightsail-connect'],
@@ -48,6 +72,11 @@ export class WireGuardRelayStack extends cdk.Stack {
     const staticIp = new lightsail.CfnStaticIp(this, 'WireGuardStaticIp', {
       staticIpName: 'wireguard-relay-ip',
       attachedTo: instance.ref,
+    });
+
+    new cdk.CfnOutput(this, 'RelayStaticIp', {
+      value: staticIp.attrIpAddress,
+      description: 'Public static IP for DNS A records',
     });
 
     new cdk.CfnOutput(this, 'WireGuardEndpoint', {

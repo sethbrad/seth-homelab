@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seth's Homelab — Status</title>
+
+  <!-- 1. Bundled SDS Styles (Glacier Slate + Crisp Offset) -->
+  <link rel="stylesheet" href="./sds/sds.css" />
+
+  <!-- Apply saved theme before first paint to prevent flash -->
+  <script>
+    (function () {
+      const saved = localStorage.getItem('sds-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-sds-theme', saved);
+      }
+    })();
+  </script>
+
+  <!-- 2. Bundled SDS Web Components (Lit 3 included; zero external CDN) -->
+  <script type="module" src="./sds/sds.js"></script>
+
+  <style>
+    .stats-row {
+      display: grid;
+      gap: var(--sds-space-2);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .svc-name {
+      display: block;
+      font-weight: 600;
+      color: var(--sds-text);
+    }
+
+    .svc-desc {
+      display: block;
+      font-family: var(--sds-font-sans);
+      font-size: var(--sds-text-xs);
+      color: var(--sds-text-muted);
+      margin-top: 2px;
+    }
+
+    .callout-hidden {
+      display: none;
+    }
+
+    .footer-meta {
+      font-size: var(--sds-text-xs);
+    }
+
+    @media (max-width: 560px) {
+      .stats-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="sds-container sds-container--narrow sds-stack">
+    <!-- Shared SDS Top Navigation -->
+    <sds-nav id="top-nav" brand="seth-homelab" href="/" status-label="probing services" status-tone="idle">
+      <a href="/" aria-current="page">status</a>
+      <a id="nav-minecraft" href="https://minecraft.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">minecraft</a>
+      <a id="nav-photos" href="https://photos.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">photos</a>
+      <sds-button slot="actions" size="sm" id="theme-btn">theme</sds-button>
+    </sds-nav>
+
+    <!-- Degraded / Error Notice (shown only when needed) -->
+    <sds-callout id="alert-callout" class="callout-hidden" tone="warn" heading="service notice"></sds-callout>
+
+    <!-- Service Telemetry Panel (Compact Dashboard Density) -->
+    <sds-panel id="services-panel" heading="homelab.services" meta="syncing..." status="idle" data-sds-density="compact">
+      <sds-button slot="header-actions" size="sm" id="reload-btn">reload</sds-button>
+
+      <div class="sds-stack">
+        <div class="stats-row">
+          <sds-stat id="stat-up" label="operational" value="—"></sds-stat>
+          <sds-stat id="stat-rtt" label="median rtt" value="—"></sds-stat>
+          <sds-stat label="probe cadence" value="60s" delta="auto-refresh"></sds-stat>
+        </div>
+
+        <div class="sds-table-wrap">
+          <table class="sds-table">
+            <thead>
+              <tr>
+                <th>service</th>
+                <th>state</th>
+                <th class="sds-num">rtt</th>
+                <th class="sds-num">access</th>
+              </tr>
+            </thead>
+            <tbody id="svc-body">
+              <tr>
+                <td colspan="4" class="sds-muted" style="text-align: center;">loading status.json…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <span slot="footer" id="footer-updated" class="sds-mono sds-muted footer-meta">last probe: —</span>
+      <span slot="footer" class="sds-mono sds-muted footer-meta">internal admin UIs: lan / vpn only</span>
+    </sds-panel>
+
+    <!-- Meta Overview / Quick Links -->
+    <sds-panel heading="README.txt — overview" meta="seth-minecraft-server.com" flat>
+      <div class="sds-stack">
+        <div>
+          <div class="sds-eyebrow">// meta overview</div>
+          <h2 id="overview-heading" style="margin-top: var(--sds-space-1);">Seth's Homelab</h2>
+          <div class="sds-prose" style="margin-top: var(--sds-space-2);">
+            <p class="sds-muted" style="margin-bottom: 0;">
+              Public service index and live availability overview. Automated checks refresh every
+              60 seconds; internal management dashboards remain private on the local network.
+            </p>
+          </div>
+        </div>
+
+        <hr class="sds-divider" style="margin: 0;" />
+
+        <div class="sds-row">
+          <sds-button id="minecraft-cta" variant="primary" size="sm" href="https://minecraft.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">
+            minecraft
+          </sds-button>
+          <sds-button id="photos-cta" size="sm" href="https://photos.seth-minecraft-server.com" target="_blank" rel="noopener noreferrer">
+            photos (planned)
+          </sds-button>
+          <sds-button variant="ghost" size="sm" href="/status.json" target="_blank" rel="noopener noreferrer">
+            status.json
+          </sds-button>
+        </div>
+      </div>
+    </sds-panel>
+  </div>
+
+  <script type="module">
+    const STATE_MAP = {
+      up: { label: 'operational', tone: 'ok', dot: true },
+      degraded: { label: 'degraded', tone: 'warn', dot: true },
+      down: { label: 'offline', tone: 'err', dot: true },
+      'on-demand': { label: 'on-demand', tone: 'neutral', dot: false },
+      planned: { label: 'not live yet', tone: 'accent', dot: false },
+    };
+
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('theme-btn');
+    const reloadBtn = document.getElementById('reload-btn');
+    const navEl = document.getElementById('top-nav');
+    const panelEl = document.getElementById('services-panel');
+    const calloutEl = document.getElementById('alert-callout');
+    const statUp = document.getElementById('stat-up');
+    const statRtt = document.getElementById('stat-rtt');
+    const tbody = document.getElementById('svc-body');
+    const footerUpdated = document.getElementById('footer-updated');
+    const overviewHeading = document.getElementById('overview-heading');
+    const navMinecraft = document.getElementById('nav-minecraft');
+    const navPhotos = document.getElementById('nav-photos');
+    const minecraftCta = document.getElementById('minecraft-cta');
+    const photosCta = document.getElementById('photos-cta');
+
+    function currentTheme() {
+      const explicit = root.getAttribute('data-sds-theme');
+      if (explicit === 'light' || explicit === 'dark') return explicit;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    function syncThemeButton() {
+      themeBtn.textContent = `theme: ${currentTheme()}`;
+    }
+
+    themeBtn.addEventListener('click', () => {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-sds-theme', next);
+      localStorage.setItem('sds-theme', next);
+      syncThemeButton();
+    });
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (!localStorage.getItem('sds-theme')) syncThemeButton();
+    });
+    syncThemeButton();
+
+    function formatAge(isoString) {
+      const then = new Date(isoString);
+      if (Number.isNaN(then.getTime())) return { short: 'sync recent', full: 'last probe: recently' };
+      const diffSec = Math.max(0, Math.round((Date.now() - then.getTime()) / 1000));
+      const clock = then.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const age = diffSec < 60 ? `${String(diffSec).padStart(2, '0')}s ago` : `${Math.round(diffSec / 60)}m ago`;
+      return {
+        short: `sync ${age}`,
+        full: `last probe: ${age} (${clock})`,
+      };
+    }
+
+    function computeMedian(values) {
+      if (values.length === 0) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 === 1 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+    }
+
+    function safeHttpsUrl(value) {
+      if (typeof value !== 'string') return null;
+      try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'https:' ? parsed.href : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function showCallout(tone, heading, message) {
+      calloutEl.setAttribute('tone', tone);
+      calloutEl.setAttribute('heading', heading);
+      calloutEl.textContent = message;
+      calloutEl.classList.remove('callout-hidden');
+    }
+
+    function hideCallout() {
+      calloutEl.classList.add('callout-hidden');
+    }
+
+    function render(data) {
+      if (data.site_title) {
+        document.title = `${data.site_title} — Status`;
+        overviewHeading.textContent = data.site_title;
+      }
+
+      const services = Array.isArray(data.services) ? data.services : [];
+      const activeServices = services.filter((s) => s.status !== 'planned' && s.status !== 'on-demand');
+      const onDemandCount = services.filter((s) => s.status === 'on-demand').length;
+      const plannedCount = services.filter((s) => s.status === 'planned').length;
+      const upCount = activeServices.filter((s) => s.status === 'up').length;
+      const degradedCount = activeServices.filter((s) => s.status === 'degraded').length;
+      const downCount = activeServices.length - upCount - degradedCount;
+
+      const rtts = activeServices
+        .map((s) => s.latency_ms)
+        .filter((ms) => typeof ms === 'number' && Number.isFinite(ms));
+      const medianRtt = computeMedian(rtts);
+
+      statUp.setAttribute('value', `${upCount} / ${activeServices.length}`);
+      const notes = [];
+      if (onDemandCount > 0) notes.push(`${onDemandCount} on-demand`);
+      if (plannedCount > 0) notes.push(`${plannedCount} planned`);
+      if (notes.length > 0) {
+        statUp.setAttribute('delta', notes.join(' · '));
+      } else {
+        statUp.removeAttribute('delta');
+      }
+      statRtt.setAttribute('value', medianRtt !== null ? `${medianRtt}ms` : '—');
+
+      if (activeServices.length === 0) {
+        navEl.setAttribute('status-label', 'no active probes');
+        navEl.setAttribute('status-tone', 'warn');
+        panelEl.setAttribute('status', 'warn');
+        statUp.setAttribute('tone', 'warn');
+        showCallout('warn', 'no active services', 'status.json has no active service checks configured.');
+      } else if (upCount === activeServices.length) {
+        navEl.setAttribute('status-label', 'all systems nominal');
+        navEl.setAttribute('status-tone', 'ok');
+        panelEl.setAttribute('status', 'ok');
+        statUp.setAttribute('tone', 'ok');
+        hideCallout();
+      } else if (upCount > 0 || degradedCount > 0) {
+        const label = `partial disruption (${upCount}/${activeServices.length} up)`;
+        navEl.setAttribute('status-label', label);
+        navEl.setAttribute('status-tone', 'warn');
+        panelEl.setAttribute('status', 'warn');
+        statUp.setAttribute('tone', 'warn');
+        showCallout(
+          'warn',
+          'partial disruption',
+          `${downCount} offline, ${degradedCount} degraded. Relay remains online; check home WAN or WireGuard peers.`
+        );
+      } else {
+        navEl.setAttribute('status-label', 'major outage');
+        navEl.setAttribute('status-tone', 'err');
+        panelEl.setAttribute('status', 'err');
+        statUp.setAttribute('tone', 'err');
+        showCallout('err', 'major outage', 'All active monitored services are currently unreachable.');
+      }
+
+      const timing = formatAge(data.generated_at);
+      panelEl.setAttribute('meta', timing.short);
+      footerUpdated.textContent = timing.full;
+
+      // Sync top nav & CTA links with public URLs in status.json
+      const mcSvc = services.find((s) => s.id === 'minecraft' || (s.name || '').toLowerCase().includes('minecraft'));
+      const mcUrl = safeHttpsUrl(mcSvc && mcSvc.url);
+      if (mcUrl) {
+        navMinecraft.href = mcUrl;
+        minecraftCta.setAttribute('href', mcUrl);
+      }
+      const immichSvc = services.find((s) => s.id === 'immich' || (s.name || '').toLowerCase().includes('immich'));
+      const immichUrl = safeHttpsUrl(immichSvc && immichSvc.url);
+      if (immichUrl) {
+        navPhotos.href = immichUrl;
+        photosCta.setAttribute('href', immichUrl);
+        photosCta.textContent = immichSvc.status === 'planned' ? 'photos (not live yet)' : 'photos';
+      }
+
+      tbody.replaceChildren();
+      if (services.length === 0) {
+        const emptyRow = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.className = 'sds-muted';
+        td.style.textAlign = 'center';
+        td.textContent = 'no services reported';
+        emptyRow.appendChild(td);
+        tbody.appendChild(emptyRow);
+        return;
+      }
+
+      for (const svc of services) {
+        const info = STATE_MAP[svc.status] || STATE_MAP.down;
+        const tr = document.createElement('tr');
+
+        // Service name + description
+        const tdName = document.createElement('td');
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'svc-name';
+        nameSpan.textContent = svc.name || 'service';
+        tdName.appendChild(nameSpan);
+        if (svc.description) {
+          const descSpan = document.createElement('span');
+          descSpan.className = 'svc-desc';
+          descSpan.textContent = svc.description;
+          tdName.appendChild(descSpan);
+        }
+
+        // State badge
+        const tdState = document.createElement('td');
+        const badge = document.createElement('sds-badge');
+        badge.setAttribute('tone', info.tone);
+        if (info.dot) badge.setAttribute('dot', '');
+        badge.textContent = info.label;
+        tdState.appendChild(badge);
+
+        // Latency
+        const tdRtt = document.createElement('td');
+        tdRtt.className = 'sds-num';
+        if (typeof svc.latency_ms === 'number' && Number.isFinite(svc.latency_ms)) {
+          tdRtt.textContent = `${svc.latency_ms}ms`;
+        } else {
+          tdRtt.classList.add('sds-muted');
+          tdRtt.textContent = '—';
+        }
+
+        // Access (public link vs private lan/vpn tag)
+        const tdAccess = document.createElement('td');
+        tdAccess.className = 'sds-num';
+        const publicUrl = safeHttpsUrl(svc.url);
+        if (publicUrl) {
+          const link = document.createElement('a');
+          link.href = publicUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'open ↗';
+          tdAccess.appendChild(link);
+        } else {
+          const scope = document.createElement('sds-badge');
+          scope.setAttribute('bracketed', '');
+          scope.textContent = 'lan/vpn';
+          tdAccess.appendChild(scope);
+        }
+
+        tr.append(tdName, tdState, tdRtt, tdAccess);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadStatus() {
+      reloadBtn.setAttribute('loading', '');
+      try {
+        const res = await fetch('/status.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        navEl.setAttribute('status-label', 'status unavailable');
+        navEl.setAttribute('status-tone', 'err');
+        panelEl.setAttribute('status', 'err');
+        panelEl.setAttribute('meta', 'probe error');
+        statUp.setAttribute('value', 'err');
+        statUp.setAttribute('tone', 'err');
+        statRtt.setAttribute('value', '—');
+        footerUpdated.textContent = `fetch error: ${String(err.message || err)}`;
+        showCallout(
+          'err',
+          'unable to load status.json',
+          `Check that homelab-status.timer has run on the relay (${String(err.message || err)}).`
+        );
+      } finally {
+        reloadBtn.removeAttribute('loading');
+      }
+    }
+
+    reloadBtn.addEventListener('click', loadStatus);
+    loadStatus();
+    setInterval(loadStatus, 60000);
+  </script>
+</body>
+</html>
