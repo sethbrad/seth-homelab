@@ -49,5 +49,22 @@ if (!target) {
   }
 }
 
-const res = spawnSync('aws', ['ssm', 'start-session', '--region', REGION, '--target', target], { stdio: 'inherit' });
+const res = spawnSync(
+  'aws',
+  [
+    'ssm',
+    'start-session',
+    '--region',
+    REGION,
+    '--target',
+    target,
+    '--document-name',
+    'AWS-StartInteractiveCommand',
+    '--parameters',
+    JSON.stringify({
+      command: ['cd /opt/seth-homelab 2>/dev/null || cd ~; exec bash -l'],
+    }),
+  ],
+  { stdio: 'inherit' },
+);
 process.exit(res.status ?? 1);

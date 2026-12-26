@@ -11,6 +11,34 @@ Managed in two layers so host changes never recreate the VM or wipe WireGuard ke
 
 The VM boots with no WireGuard peers; its private key stays at `/etc/wireguard/server_private.key` (never exported).
 
+## Generic WireGuard Peer Templates (`configs/`)
+
+See [../README.security.md](../README.security.md) for the security model (`ip_forward = 0` on all home peers, uniform `10.8.0.0/24` peers, key-only SSH):
+
+- [`configs/peered-lan-device.conf.example`](./configs/peered-lan-device.conf.example) — Home LAN hosts peered to the relay (Pi, NAS, PC workstation).
+- [`configs/remote-device.conf.example`](./configs/remote-device.conf.example) — Remote client devices (laptop, phone, tablet).
+- [`configs/relay-peer.conf.example`](./configs/relay-peer.conf.example) — `[Peer]` block to append to `/etc/wireguard/wg0.conf` on the Lightsail relay.
+
+### Adding a New WireGuard Peer
+
+1. **Pick a free IP** from the `10.8.0.0/24` table in [../README.arch.md](../README.arch.md) (`.1`–`.9` for infrastructure/fixed hosts; `.3` and `.10+` for remote devices).
+2. **Generate a unique keypair on the new device** (never share private keys across devices):
+   - Linux/macOS: `umask 077; wg genkey | tee private.key | wg pubkey > public.key`
+   - Windows/mobile WireGuard app: create an empty tunnel (auto-generates keypair) and copy the **Public key**.
+3. **Register the peer on the Lightsail relay** (via `pnpm ssm` or CloudShell):
+   - Grab the relay's public key if needed: `sudo cat /etc/wireguard/server_public.key`.
+   - Append a `[Peer]` block from [`configs/relay-peer.conf.example`](./configs/relay-peer.conf.example) with `AllowedIPs = <PEER_WG_IP>/32` (never add a home LAN subnet) to `/etc/wireguard/wg0.conf`.
+   - Apply cleanly without dropping existing tunnels (or restart):
+
+     ```bash
+     sudo wg syncconf wg0 <(sudo wg-quick strip wg0)
+     # or: sudo systemctl restart wg-quick@wg0
+     sudo wg show
+     ```
+
+4. **Configure the new device** using [`configs/peered-lan-device.conf.example`](./configs/peered-lan-device.conf.example) (home servers/PC) or [`configs/remote-device.conf.example`](./configs/remote-device.conf.example) (laptop/phone/tablet) with `Endpoint = <domain>:51820` and `AllowedIPs = 10.8.0.0/24`.
+5. **Verify:** Bring up the tunnel, run `ping 10.8.0.1`, and confirm a recent handshake in `sudo wg show` on the relay. For peered LAN devices, verify `ip_forward = 0` and apply the host `wg0` firewall + key-only SSH rules in [../README.security.md](../README.security.md).
+
 ## Requirements
 
 - Node.js 22.18+ and `pnpm`

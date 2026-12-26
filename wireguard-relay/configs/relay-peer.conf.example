@@ -1,0 +1,11 @@
+# Append one [Peer] block per device (peered LAN host or remote client) to
+# /etc/wireguard/wg0.conf on the Lightsail relay.
+# Keep the existing [Interface] section, server key, and PostUp/PostDown hooks.
+#
+# Security: always scope AllowedIPs to a single /32 WireGuard IP — never add a
+# home LAN subnet (e.g. 192.168.1.0/24).
+
+[Peer]
+# <DEVICE_NAME> (e.g. Home Pi 10.8.0.2, Home NAS 10.8.0.4, Home PC 10.8.0.5, Laptop 10.8.0.3)
+PublicKey = <DEVICE_PUBLIC_KEY>
+AllowedIPs = <PEER_WG_IP>/32

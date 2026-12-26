@@ -1,0 +1,15 @@
+# Generic WireGuard config for a peered home LAN device (Raspberry Pi, Home NAS, PC Workstation).
+# Split-tunnel: routes only 10.8.0.0/24 via the Lightsail relay; normal internet
+# and local LAN traffic stay on the device's default interface.
+# Security: keep net.ipv4.ip_forward = 0 (do not act as a home LAN gateway).
+
+[Interface]
+Address = <PEER_WG_IP>/32
+PrivateKey = <DEVICE_PRIVATE_KEY>
+
+[Peer]
+# Lightsail relay
+PublicKey = <RELAY_PUBLIC_KEY>
+Endpoint = <domain>:51820
+AllowedIPs = 10.8.0.0/24
+PersistentKeepalive = 25
