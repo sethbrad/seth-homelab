@@ -56,7 +56,6 @@ PI_WG_IP="10.8.0.2"
 IMMICH_ENABLED="false"
 IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
-MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
 EOF
   chmod 644 /etc/homelab-status.conf
 fi

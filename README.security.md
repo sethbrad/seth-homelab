@@ -78,51 +78,18 @@ and Windows desktop logins are unaffected).
 
 ## Managing SSH Keys Cleanly
 
-- **One passphrase-protected Ed25519 keypair per client device** you SSH *from*
-  (never copy private keys between devices or onto servers; keep separate from
-  GitHub/cloud keys):
+See [README.ssh.md](./README.ssh.md) for the full SSH key management strategy
+(per-device keypairs, SSH agent recommendations, Syncthing `ssh_config` sync
+pattern, why a user CA is skipped at 5 hosts, and revocation/break-glass
+procedures). Key rules in brief:
 
-  ```bash
-  ssh-keygen -t ed25519 -a 64 -C "seth-laptop-2026" -f ~/.ssh/id_ed25519_homelab_laptop
-  ```
-
-- **Avoid passphrase friction with an agent:** Use a password-manager SSH agent
-  (1Password / Bitwarden — encrypted vault + Windows Hello/Touch ID), the OS
-  native `ssh-agent` (`Set-Service ssh-agent -StartupType Automatic` on Windows;
-  `UseKeychain yes` on macOS), or a YubiKey FIDO2 key (`ed25519-sk`).
-- **Keep `ForwardAgent no` and `IdentitiesOnly yes`** in `~/.ssh/config` with
-  clean `.local` (LAN) and `-wg` (WireGuard) aliases:
-
-  ```text
-  Host *
-      IdentitiesOnly yes
-      ForwardAgent no
-
-  Host pi nas pc
-      HostName %h.local
-      User <USER>
-      IdentityFile ~/.ssh/id_ed25519_homelab_laptop
-
-  Host pi-wg
-      HostName 10.8.0.2
-      User <USER>
-      IdentityFile ~/.ssh/id_ed25519_homelab_laptop
-
-  Host nas-wg
-      HostName 10.8.0.4
-      User <USER>
-      IdentityFile ~/.ssh/id_ed25519_homelab_laptop
-
-  Host pc-wg
-      HostName 10.8.0.5
-      User <USER>
-      IdentityFile ~/.ssh/id_ed25519_homelab_laptop
-  ```
-
-- **Revocation:** Tag `.pub` keys with `owner-device-year` (e.g.,
-  `seth-laptop-2026`) so revoking a lost device is deleting one line per host
-  (or one Ansible run with `authorized_key` `exclusive: true` if you grow past
-  ~6 hosts).
+- **One passphrase-protected Ed25519 keypair per client device** (`owner-device-year`
+  comment); never sync private keys or copy them onto servers.
+- **Keep `ForwardAgent no` and `IdentitiesOnly yes`** globally, and split local
+  `~/.ssh/config` from any synced `ssh_config` via `Include`.
+- **Revocation:** Delete the lost client's single line from `authorized_keys` on
+  each server (or run Ansible `authorized_key` `exclusive: true` if the fleet
+  grows past ~6 hosts).
 
 ## Relay & Wake-on-LAN Notes
 

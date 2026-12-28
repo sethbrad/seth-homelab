@@ -7,7 +7,6 @@ PI_WG_IP="10.8.0.2"
 IMMICH_ENABLED="false"
 IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
-MINECRAFT_HOST="minecraft.seth-minecraft-server.com"
 OUTPUT_PATH="/var/www/splash/status.json"
 
 if [ -f /etc/homelab-status.conf ]; then
@@ -81,7 +80,7 @@ cat > "$tmp_file" <<JSON
     {
       "id": "minecraft",
       "name": "Minecraft",
-      "description": "On-demand game server — connect in Minecraft client at $(json_escape "$MINECRAFT_HOST") (no webpage)",
+      "description": "On-demand game server — wakes on join via Minecraft client (private address)",
       "status": "on-demand",
       "latency_ms": null,
       "url": null,
