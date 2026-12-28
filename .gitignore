@@ -6,4 +6,4 @@ cdk.out/
 *.tsbuildinfo
 
 .env
-todo.txt
+todo.md

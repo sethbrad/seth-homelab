@@ -1,10 +1,10 @@
 # seth-homelab
 
 Infrastructure, configs, and architecture docs for Seth's hybrid cloud + home lab.
-See [README.arch.md](./README.arch.md) for topology diagrams, WireGuard IP plan,
-and node status, [README.security.md](./README.security.md) for the
-WireGuard/SSH security model, and [README.ssh.md](./README.ssh.md) for SSH key
-management, agent setup, and Syncthing config sync.
+See [README.arch.md](./README.arch.md) for topology diagrams and the WireGuard
+IP plan, [README.security.md](./README.security.md) for the WireGuard/SSH
+security model, and [README.ssh.md](./README.ssh.md) for SSH key management,
+agent setup, and Syncthing config sync.
 
 **Current relay domain (`<domain>`):** `seth-minecraft-server.com` (referenced as `<domain>` across docs and config templates).
 

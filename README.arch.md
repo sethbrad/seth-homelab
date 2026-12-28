@@ -72,17 +72,16 @@ sequenceDiagram
 | Node | WireGuard IP | Role |
 | --- | --- | --- |
 | Cloud Relay (Lightsail) | `10.8.0.1/24` | WireGuard hub (`<domain>:51820`), static IP, Caddy HTTPS ingress & status page |
-| Raspberry Pi | `10.8.0.2/32` | Syncthing master over WG + LAN-only Pi-hole DNS (`ip_forward = 0`) |
+| Raspberry Pi (`raspberrypi.local`) | `10.8.0.2/32` | Syncthing master over WG + LAN-only Pi-hole DNS (`ip_forward = 0`) |
 | Home NAS (TrueNAS) | `10.8.0.4/32` | Immich app + ML + primary ZFS storage and backups |
-| Home PC Workstation | `10.8.0.5/32` | Hermes gateway (VPN-only) |
+| Home PC Workstation (`sethpc.local`) | `10.8.0.5/32` | Hermes gateway (VPN-only) |
 | Remote Clients | `10.8.0.3/32`, `10.8.0.10+` (`/32` each) | Laptops/phones accessing private services and key-only SSH |
 
-## Node Status
+## Pending
 
-- **Cloud Relay ([`wireguard-relay/`](./wireguard-relay/README.md)):** Done — CDK stack (`nano_3_0` Debian 12, static IP, Route 53, SSM role, frozen Day-0 WG bootstrap), pull-based 5-min CD (`homelab-deploy.timer`), status page, and generic WG peer templates. Next: run `bootstrap.sh` on the relay; add `photos.<domain>` once Immich is live.
-- **Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md)):** Planned — ZFS pools, official Immich app (AVX2 CPU required), Syncthing target, direct WG peer (`10.8.0.4/32`). Next: 3-2-1 backups (ZFS snapshots, DB dumps, offsite sync).
-- **Raspberry Pi ([`pihole/`](./pihole/README.md)):** Planned — LAN-only Pi-hole DNS, Syncthing master over WG (`10.8.0.2/32`, `ip_forward = 0`), key-only SSH. Next: apply `wg0` firewall rules and optional Wake-on-LAN helper for the PC.
-- **Home PC Workstation ([`hermes/`](./hermes/README.md)):** Planned — Direct WG peer (`10.8.0.5/32`) exposing Hermes gateway + key-only SSH on `wg-homelab` with Windows Firewall blocking SMB/RDP/WinRM.
+- **Home NAS — TrueNAS SCALE ([`immich/`](./immich/README.md)):** ZFS pools, Immich app (AVX2 CPU required), Syncthing target, WG peer (`10.8.0.4/32`), `photos.<domain>` Caddy/DNS route, and 3-2-1 backups.
+- **Home PC Workstation ([`hermes/`](./hermes/README.md)):** Hermes gateway, key-only Windows `sshd`, and explicit WG firewall rules.
+- **Raspberry Pi ([`pihole/`](./pihole/README.md)):** Optional `wg0` firewall and Wake-on-LAN helper for the PC.
 
 ## Future Options
 

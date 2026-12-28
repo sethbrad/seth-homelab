@@ -104,8 +104,8 @@ cat > "$tmp_file" <<JSON
     },
     {
       "id": "pi",
-      "name": "Home Gateway",
-      "description": "Local DNS & file synchronization",
+      "name": "DNS & Sync",
+      "description": "LAN-only DNS & file synchronization",
       "status": "$pi_status",
       "latency_ms": $pi_ms,
       "url": null

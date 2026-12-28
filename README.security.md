@@ -10,7 +10,7 @@ and re-encrypts at the relay, a compromised relay can spoof any `10.8.0.x`
 source IP toward home peers. Security therefore relies on **four controls**
 rather than per-client IP allowlists:
 
-1. **No LAN gateway (`ip_forward = 0` on all home peers):** Only hosts peered
+1. **No LAN forwarding (`ip_forward = 0` on all home peers):** Only hosts peered
    into `10.8.0.0/24` are reachable over WireGuard. Never add a home LAN CIDR
    (e.g., `192.168.1.0/24`) to relay `AllowedIPs` or enable `wg0` → LAN
    `MASQUERADE` (which would disguise VPN traffic as the Pi's LAN IP and bypass
@@ -46,8 +46,8 @@ rather than per-client IP allowlists:
 Apply only **after** confirming key login in a second terminal (local console
 and Windows desktop logins are unaffected).
 
-- **Raspberry Pi / Debian:** Create `/etc/ssh/sshd_config.d/99-homelab-hardening.conf`,
-  then run `sudo sshd -t && sudo systemctl reload ssh`:
+- **Raspberry Pi / Debian:** `/etc/ssh/sshd_config.d/99-homelab-hardening.conf`,
+  validated with `sudo sshd -t && sudo systemctl reload ssh`:
 
   ```text
   PubkeyAuthentication yes
@@ -76,20 +76,10 @@ and Windows desktop logins are unaffected).
   Restart-Service sshd
   ```
 
-## Managing SSH Keys Cleanly
+## Managing SSH Keys
 
-See [README.ssh.md](./README.ssh.md) for the full SSH key management strategy
-(per-device keypairs, SSH agent recommendations, Syncthing `ssh_config` sync
-pattern, why a user CA is skipped at 5 hosts, and revocation/break-glass
-procedures). Key rules in brief:
-
-- **One passphrase-protected Ed25519 keypair per client device** (`owner-device-year`
-  comment); never sync private keys or copy them onto servers.
-- **Keep `ForwardAgent no` and `IdentitiesOnly yes`** globally, and split local
-  `~/.ssh/config` from any synced `ssh_config` via `Include`.
-- **Revocation:** Delete the lost client's single line from `authorized_keys` on
-  each server (or run Ansible `authorized_key` `exclusive: true` if the fleet
-  grows past ~6 hosts).
+See [README.ssh.md](./README.ssh.md) for per-device Ed25519 keypairs, SSH agent
+setup, synced `ssh_config`, and key revocation/break-glass procedures.
 
 ## Relay & Wake-on-LAN Notes
 
