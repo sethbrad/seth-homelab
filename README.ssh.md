@@ -72,7 +72,7 @@ Host pi
 
 Host nas
     HostName nas.local
-    User <NAS_USER>
+    User sethb
 
 Host pc
     HostName sethpc.local
@@ -84,7 +84,7 @@ Host pi-wg
 
 Host nas-wg
     HostName 10.8.0.4
-    User <NAS_USER>
+    User sethb
 
 Host pc-wg
     HostName 10.8.0.5

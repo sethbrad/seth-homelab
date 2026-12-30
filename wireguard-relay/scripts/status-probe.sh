@@ -5,7 +5,7 @@ SITE_TITLE="Seth's Homelab"
 NAS_WG_IP="10.8.0.4"
 PI_WG_IP="10.8.0.2"
 IMMICH_ENABLED="false"
-IMMICH_PING_URL="http://10.8.0.4:30041/api/server/ping"
+IMMICH_PING_URL="http://10.8.0.4:2283/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
 OUTPUT_PATH="/var/www/splash/status.json"
 
@@ -53,10 +53,12 @@ if [ "$IMMICH_ENABLED" = "true" ]; then
     immich_ms="null"
   fi
   immich_desc="Self-hosted photo & video library"
+  immich_url_json="\"$(json_escape "$IMMICH_PUBLIC_URL")\""
 else
   immich_status="planned"
   immich_ms="null"
   immich_desc="Self-hosted photo & video library (not live yet)"
+  immich_url_json="null"
 fi
 
 # 3. Home NAS & Raspberry Pi (ICMP over WireGuard)
@@ -92,7 +94,7 @@ cat > "$tmp_file" <<JSON
       "description": "$(json_escape "$immich_desc")",
       "status": "$immich_status",
       "latency_ms": $immich_ms,
-      "url": "$(json_escape "$IMMICH_PUBLIC_URL")"
+      "url": $immich_url_json
     },
     {
       "id": "nas",

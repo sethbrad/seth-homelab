@@ -6,24 +6,24 @@ internet exposure or router port forwarding.
 
 ## Setup Flow
 
-1. **WireGuard (`10.8.0.5/32`):** Peer with the relay via [WireGuard for Windows](https://www.wireguard.com/install/) as tunnel `wg-homelab` (`Public` network profile, `PersistentKeepalive = 25`; see [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-new-wireguard-peer)).
+1. **WireGuard (`10.8.0.5/32`):** Peer with the relay via [WireGuard for Windows](https://www.wireguard.com/install/) as tunnel `wg_homelab` (`Public` network profile, `PersistentKeepalive = 25`; see [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-new-wireguard-peer)).
 2. **Bind Hermes (`<HERMES_PORT>`):** Keep Hermes gateway authentication (token/secret) enabled and bind to `10.8.0.5:<HERMES_PORT>` (or `0.0.0.0:<HERMES_PORT>` with the firewall rules below).
 3. **Windows Defender Firewall (elevated PowerShell):**
 
    ```powershell
    $HermesPort = 8080 # replace with actual Hermes gateway port
 
-   Set-NetConnectionProfile -InterfaceAlias "wg-homelab" -NetworkCategory Public
+   Set-NetConnectionProfile -InterfaceAlias "wg_homelab" -NetworkCategory Public
 
    New-NetFirewallRule `
      -DisplayName "Homelab WG - Allow Hermes Gateway" `
      -Direction Inbound -Action Allow -Protocol TCP `
-     -LocalPort $HermesPort -InterfaceAlias "wg-homelab" -RemoteAddress "10.8.0.0/24"
+     -LocalPort $HermesPort -InterfaceAlias "wg_homelab" -RemoteAddress "10.8.0.0/24"
 
    New-NetFirewallRule `
      -DisplayName "Homelab WG - Allow SSH (Key-Only)" `
      -Direction Inbound -Action Allow -Protocol TCP `
-     -LocalPort 22 -InterfaceAlias "wg-homelab" -RemoteAddress "10.8.0.0/24"
+     -LocalPort 22 -InterfaceAlias "wg_homelab" -RemoteAddress "10.8.0.0/24"
 
    New-NetFirewallRule `
      -DisplayName "Homelab WG - Block Windows Admin Ports" `

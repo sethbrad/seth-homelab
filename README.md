@@ -13,7 +13,7 @@ agent setup, and Syncthing config sync.
 | Directory | Role |
 | --- | --- |
 | [`wireguard-relay/`](./wireguard-relay/README.md) | AWS Lightsail WireGuard hub, generic peer config templates (`configs/`), Caddy HTTPS reverse proxy, SDS status page (`<domain>`), CDK stack, portable pull-based CD & host scripts |
-| [`immich/`](./immich/README.md) | Immich as a TrueNAS SCALE app on the home NAS, proxied through the relay |
+| [`immich/`](./immich/README.md) | Immich via Docker Compose on the home NAS (OpenMediaVault 8; VPN-only over WireGuard, ML disabled, optional public proxy deferred) |
 | [`pihole/`](./pihole/README.md) | Raspberry Pi LAN-only Pi-hole DNS and Syncthing master |
 | [`hermes/`](./hermes/README.md) | Home PC workstation Hermes gateway over WireGuard (VPN-only, host firewall & key-only SSH) |
 

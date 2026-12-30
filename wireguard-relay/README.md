@@ -37,7 +37,7 @@ See [../README.security.md](../README.security.md) for the security model (`ip_f
      ```
 
 4. **Configure the new device** using [`configs/peered-lan-device.conf.example`](./configs/peered-lan-device.conf.example) (home servers/PC) or [`configs/remote-device.conf.example`](./configs/remote-device.conf.example) (laptop/phone/tablet) with `Endpoint = <domain>:51820` and `AllowedIPs = 10.8.0.0/24`.
-5. **Verify:** Bring up the tunnel, run `ping 10.8.0.1`, and confirm a recent handshake in `sudo wg show` on the relay. For peered LAN devices, verify `ip_forward = 0` and apply the host `wg0` firewall + key-only SSH rules in [../README.security.md](../README.security.md).
+5. **Verify:** Bring up the tunnel, run `ping 10.8.0.1`, and confirm a recent handshake in `sudo wg show` on the relay. For peered LAN devices, verify `ip_forward = 0` (or block WG → LAN forwarding via `DOCKER-USER` on Docker hosts such as OMV's `wgnet_homelab`) and apply the host WireGuard firewall (`wg0` / `wgnet_homelab` / `wg_homelab`) + key-only SSH rules in [../README.security.md](../README.security.md).
 
 ## Requirements
 

@@ -23,13 +23,13 @@ www.seth-minecraft-server.com {
 
 # --- Homelab services (subdomains over WireGuard) ---
 
-# Immich on Home NAS / TrueNAS (10.8.0.4) — NOT LIVE YET.
-# Uncomment once TrueNAS Immich is running and photos.seth-minecraft-server.com DNS
+# Immich on Home NAS / OMV (10.8.0.4) — NOT LIVE YET.
+# Uncomment once Immich is running on the NAS and photos.seth-minecraft-server.com DNS
 # points to RelayStaticIp (also set IMMICH_ENABLED="true" in /etc/homelab-status.conf).
-# TrueNAS SCALE Immich app default port is 30041 (use 2283 if customized).
+# Standard Docker Compose Immich default port is 2283.
 #
 # photos.seth-minecraft-server.com {
-# 	reverse_proxy 10.8.0.4:30041 {
+# 	reverse_proxy 10.8.0.4:2283 {
 # 		transport http {
 # 			dial_timeout 5s
 # 			response_header_timeout 300s
