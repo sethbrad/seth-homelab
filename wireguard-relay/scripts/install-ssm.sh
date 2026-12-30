@@ -10,17 +10,28 @@ fi
 ACTIVATION_ID="$1"
 ACTIVATION_CODE="$2"
 REGION="${3:-us-east-1}"
+ARCH="$(dpkg --print-architecture)"
+
+case "$ARCH" in
+  amd64|arm64) ;;
+  *)
+    echo "Unsupported architecture: ${ARCH}" >&2
+    exit 1
+    ;;
+esac
 
 if ! command -v curl >/dev/null 2>&1; then
-  apt-get update && apt-get install -y curl
+  apt-get update
+  apt-get install -y curl
 fi
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-curl -fsSL "https://s3.${REGION}.amazonaws.com/amazon-ssm-${REGION}/latest/debian_amd64/amazon-ssm-agent.deb" \
-  -o "${tmp_dir}/amazon-ssm-agent.deb"
-dpkg -i "${tmp_dir}/amazon-ssm-agent.deb" || apt-get install -f -y
+deb_path="${tmp_dir}/amazon-ssm-agent.deb"
+curl -fsSL "https://s3.${REGION}.amazonaws.com/amazon-ssm-${REGION}/latest/debian_${ARCH}/amazon-ssm-agent.deb" \
+  -o "$deb_path"
+apt-get install -y "$deb_path"
 
 systemctl stop amazon-ssm-agent || true
 amazon-ssm-agent -register -id "$ACTIVATION_ID" -code "$ACTIVATION_CODE" -region "$REGION" -y
