@@ -12,7 +12,8 @@
     "synth": "cdk synth",
     "deploy": "cdk deploy",
     "ssm": "node bin/ssm.ts",
-    "ssm:activate": "node bin/ssm.ts activate"
+    "ssm:activate": "node bin/ssm.ts activate",
+    "wg:ui": "node bin/ssm.ts wg-ui"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

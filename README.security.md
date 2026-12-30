@@ -40,7 +40,7 @@ rather than per-client IP allowlists:
 
 | Host (WG IP / Interface) | Allowed inbound on WG (`10.8.0.0/24`) | Explicitly closed on WG |
 | --- | --- | --- |
-| **Lightsail Relay** (`10.8.0.1`, `wg0`) | `wg0` forwarding across `10.8.0.0/24` | SSH over `wg0` (uses `pnpm ssm` / `lightsail-connect`) |
+| **Lightsail Relay** (`10.8.0.1`, `wg0`) | `wg0` forwarding across `10.8.0.0/24`, `wg-easy` Web UI (`51821` TCP; password + TOTP 2FA) | SSH (`22`) over `wg0` (uses `pnpm ssm` / `lightsail-connect`), `51821` on public interface |
 | **Raspberry Pi** (`10.8.0.2`, `wg0`) | Syncthing (`22000` TCP/UDP; optional GUI `8384` TCP), SSH (`22`) | Pi-hole DNS (`53`) & UI (`80`/`443`), IP forwarding |
 | **Home NAS / OMV** (`10.8.0.4`, `wgnet_homelab`) | Immich (`2283`), SSH (`22`), optional OMV UI (`80`/`443`) | SMB (`139`/`445`), NFS/RPC (`111`/`2049`), `wgnet_homelab` → LAN forwarding |
 | **Home PC Workstation** (`10.8.0.5`, `wg_homelab`) | Hermes gateway (`<HERMES_PORT>`), SSH (`22`) | RPC/SMB (`135`/`139`/`445`), RDP (`3389`), WinRM (`5985`/`5986`) |
@@ -99,6 +99,12 @@ and Windows desktop logins are unaffected).
 
 See [README.ssh.md](./README.ssh.md) for per-device Ed25519 keypairs, SSH agent
 setup, synced `ssh_config`, and key revocation/break-glass procedures.
+
+## `wg-easy` Relay Security Notes
+
+- **Admin UI boundary:** `wg-easy` v15 runs on the Lightsail relay in Docker `network_mode: host` on port `51821`. Public ingress to `51821` is blocked at both the AWS Lightsail firewall and the host `HOMELAB-INPUT` iptables chain (`homelab-firewall.service`), allowing access strictly over `wg0` (`http://10.8.0.1:51821`) and loopback (`pnpm wg:ui` via AWS SSM). Enable a strong admin password and TOTP 2FA in `wg-easy` so a compromised peer without SSH keys cannot mint new VPN profiles.
+- **Client key custody:** `wg-easy` generates and stores server and client private keys in `/var/lib/wg-easy/wg-easy.db` (`chmod 700`) so it can serve QR codes and `.conf` downloads. Because the threat model above already assumes a compromised relay can spoof any `10.8.0.x` peer, defense-in-depth still rests on no LAN forwarding, key-only SSH (SSH private keys never touch the relay), minimal WG host firewalls, and app-layer auth. If the relay is ever compromised, rotate all WireGuard peers rather than reusing keys.
+- **Split-tunnel & no LAN CIDRs:** Keep `wg-easy`'s global default `AllowedIPs` set to `10.8.0.0/24` (blank default DNS), and never add home LAN subnets (`192.168.x.0/24`) to any peer's **Server Allowed IPs**.
 
 ## Relay & Wake-on-LAN Notes
 

@@ -9,7 +9,8 @@
     "lint:md": "markdownlint-cli2",
     "lint:md:fix": "markdownlint-cli2 --fix",
     "ssm": "pnpm --filter wireguard-relay ssm",
-    "ssm:activate": "pnpm --filter wireguard-relay ssm:activate"
+    "ssm:activate": "pnpm --filter wireguard-relay ssm:activate",
+    "wg:ui": "pnpm --filter wireguard-relay wg:ui"
   },
   "devDependencies": {
     "markdownlint-cli2": "^0.25.0"

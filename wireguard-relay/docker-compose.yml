@@ -1,0 +1,32 @@
+# wg-easy v15 WireGuard hub on the Lightsail relay.
+# Runs in host network mode so host Caddy, status-probe.sh, and host iptables
+# interact directly with wg0 (10.8.0.1/24) without Docker bridge NAT.
+# Host firewall (HOMELAB-INPUT) + Lightsail firewall restrict TCP 51821 to lo & wg0.
+
+services:
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:15
+    container_name: wg-easy
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      # Binds on lo (for `pnpm wg:ui` SSM port-forward & first-boot wizard)
+      # and wg0 (http://10.8.0.1:51821 over WireGuard); blocked on eth0 by firewall.
+      HOST: 0.0.0.0
+      PORT: "51821"
+      # Plain HTTP inside encrypted WireGuard tunnel / SSM loopback only.
+      INSECURE: "true"
+      # Mesh is IPv4-only (10.8.0.0/24).
+      DISABLE_IPV6: "true"
+    volumes:
+      - /var/lib/wg-easy:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

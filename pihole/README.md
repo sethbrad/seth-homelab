@@ -20,6 +20,6 @@ Admin UI: `http://raspberrypi.local/admin` (or `http://<PI_LAN_IP>/admin`). Keep
 
 ## Syncthing over WireGuard (`10.8.0.2/32`)
 
-1. Peer the Pi with the Lightsail relay using the generic steps in [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-new-wireguard-peer) with `Address = 10.8.0.2/32` (use `/32`, not `/24`, so Pi-hole's `LOCAL` mode ignores `10.8.0.0/24`).
+1. Create a `pi` client (`10.8.0.2`) in `wg-easy` on the Lightsail relay (see [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-new-peer)), download its `.conf` to `/etc/wireguard/wg0.conf` (`chmod 600`), and verify `Address = 10.8.0.2/32` (use `/32`, not `/24`, so Pi-hole's `LOCAL` mode ignores `10.8.0.0/24`), `AllowedIPs = 10.8.0.0/24`, `PersistentKeepalive = 25`, and no `DNS =` line, then enable `wg-quick@wg0`.
 2. Keep `net.ipv4.ip_forward = 0` and optionally restrict inbound `wg0` firewall rules to Syncthing (`22000` TCP/UDP) and key-only SSH (`22`) per [../README.security.md](../README.security.md).
 3. On remote Syncthing peers, set the Pi's device address explicitly to `tcp://10.8.0.2:22000` or `quic://10.8.0.2:22000` (Syncthing's `21027/udp` local discovery does not cross routed WireGuard tunnels).

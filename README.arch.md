@@ -16,7 +16,7 @@ flowchart LR
     Remote["Remote VPN Clients<br/>10.8.0.3, 10.8.0.10+"]
 
     subgraph Cloud
-        Relay["Cloud Relay (10.8.0.1)<br/>WireGuard Hub · Caddy · Status Page"]
+        Relay["Cloud Relay (10.8.0.1)<br/>wg-easy v15 · Caddy · Status Page"]
     end
 
     subgraph Home["Home LAN (.local)"]
@@ -74,7 +74,7 @@ sequenceDiagram
 
 | Node | WireGuard IP (Interface) | Role |
 | --- | --- | --- |
-| Cloud Relay (Lightsail) | `10.8.0.1/24` (`wg0`) | WireGuard hub (`<domain>:51820`), static IP, Caddy HTTPS ingress & status page |
+| Cloud Relay (Lightsail) | `10.8.0.1/24` (`wg0`) | `wg-easy` v15 hub (`<domain>:51820`), static IP, Caddy HTTPS ingress & status page |
 | Raspberry Pi (`raspberrypi.local`) | `10.8.0.2/32` (`wg0`) | Syncthing master over WG + LAN-only Pi-hole DNS (`ip_forward = 0`) |
 | Home NAS (OpenMediaVault 8, `nas.local`) | `10.8.0.4/32` (`wgnet_homelab`) | Immich (Docker, VPN-only, ML disabled) + primary Btrfs storage and backups |
 | Home PC Workstation (`sethpc.local`) | `10.8.0.5/32` (`wg_homelab`) | Hermes gateway (VPN-only) |
