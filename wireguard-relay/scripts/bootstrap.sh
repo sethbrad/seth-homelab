@@ -46,7 +46,36 @@ EOF
 chmod 644 /etc/apt/apt.conf.d/20auto-upgrades /etc/apt/apt.conf.d/52unattended-upgrades-local
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
 
-# 4. Prepare web root and default status probe config (preserve customizations)
+# 4. Lock down SSH (block inbound TCP 22 on wg0; keep lightsail-connect key-only; leaves SSM unaffected)
+if [ -f /etc/wireguard/wg0.conf ] && ! grep -q -- '--dport 22' /etc/wireguard/wg0.conf; then
+  sed -i \
+    -e '/^PostUp = / s|$|; iptables -I INPUT -i wg0 -p tcp --dport 22 -j DROP|' \
+    -e '/^PostDown = / s|$|; iptables -D INPUT -i wg0 -p tcp --dport 22 -j DROP|' \
+    /etc/wireguard/wg0.conf
+  chmod 600 /etc/wireguard/wg0.conf
+fi
+if command -v iptables >/dev/null 2>&1 && ! iptables -C INPUT -i wg0 -p tcp --dport 22 -j DROP 2>/dev/null; then
+  iptables -I INPUT -i wg0 -p tcp --dport 22 -j DROP
+fi
+
+if [ -d /etc/ssh/sshd_config.d ] && command -v sshd >/dev/null 2>&1; then
+  cat > /etc/ssh/sshd_config.d/99-homelab-hardening.conf <<'EOF'
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+AllowAgentForwarding no
+X11Forwarding no
+MaxAuthTries 3
+EOF
+  chmod 644 /etc/ssh/sshd_config.d/99-homelab-hardening.conf
+  if sshd -t && systemctl is-active --quiet ssh; then
+    systemctl reload ssh
+  fi
+fi
+
+# 5. Prepare web root and default status probe config (preserve customizations)
 install -d -m 755 /var/www/splash
 if [ ! -f /etc/homelab-status.conf ]; then
   cat > /etc/homelab-status.conf <<'EOF'
@@ -60,7 +89,7 @@ EOF
   chmod 644 /etc/homelab-status.conf
 fi
 
-# 5. Install systemd timers executing scripts directly from /opt/seth-homelab
+# 6. Install systemd timers executing scripts directly from /opt/seth-homelab
 cat > /etc/systemd/system/homelab-status.service <<EOF
 [Unit]
 Description=Probe homelab services and write /var/www/splash/status.json
@@ -127,7 +156,7 @@ rm -f /usr/local/bin/homelab-status-probe.sh /usr/local/bin/homelab-deploy.sh
 systemctl daemon-reload
 systemctl enable --now homelab-status.timer homelab-deploy.timer
 
-# 6. Apply splash/ + Caddyfile and generate initial status.json immediately
+# 7. Apply splash/ + Caddyfile and generate initial status.json immediately
 HOMELAB_REPO_DIR="$REPO_DIR" HOMELAB_BRANCH="$BRANCH" bash "${SCRIPTS_DIR}/deploy.sh" --force
 bash "${SCRIPTS_DIR}/status-probe.sh"
 

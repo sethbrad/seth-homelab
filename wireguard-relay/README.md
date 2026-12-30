@@ -76,7 +76,7 @@ sudo git clone https://github.com/sethbrad/seth-homelab.git /opt/seth-homelab
 sudo bash /opt/seth-homelab/wireguard-relay/scripts/bootstrap.sh
 ```
 
-`bootstrap.sh` is idempotent: it installs packages (`caddy`, `unattended-upgrades`, `git`, `curl`, `iputils-ping`), configures overnight security updates, installs both `systemd` timers pointing directly at `/opt/seth-homelab/wireguard-relay/scripts/`, and runs an initial deploy + probe.
+`bootstrap.sh` is idempotent: it installs packages (`caddy`, `unattended-upgrades`, `git`, `curl`, `iputils-ping`), configures overnight security updates, locks down relay SSH (`wg0` TCP `22` blocked in `wg0.conf` + key-only `sshd`), sets up `/opt/seth-homelab`, installs both `systemd` timers, and runs an initial deploy + probe.
 
 ### Auto-Deploy (CD)
 
