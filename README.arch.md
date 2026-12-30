@@ -1,12 +1,6 @@
 # seth-homelab Architecture
 
-Hybrid cloud + home lab topology: a Lightsail relay anchors the WireGuard mesh
-and public HTTPS ingress, a Raspberry Pi runs LAN-only Pi-hole DNS and
-Syncthing, an OpenMediaVault 8 server hosts Immich (Docker) and primary Btrfs
-storage, and a Windows PC workstation runs the Hermes gateway over VPN.
-
-See [README.security.md](./README.security.md) for the security model, per-host
-WireGuard exposure policy, and SSH key management.
+Single source of truth for the homelab topology, per-device services, and WireGuard IP plan (`10.8.0.0/24`). See [README.security.md](./README.security.md) for firewall/SSH hardening, [README.ssh.md](./README.ssh.md) for SSH keys, and [todo.md](./todo.md) for open tasks.
 
 ## System Topology
 
@@ -21,7 +15,7 @@ flowchart LR
 
     subgraph Home["Home LAN (.local)"]
         Pi["Raspberry Pi (10.8.0.2)<br/>Pi-hole (LAN-only) · Syncthing"]
-        NAS["Home NAS / OMV (10.8.0.4)<br/>Immich (Docker, ML disabled) · Btrfs Storage · Backups (TBD)"]
+        NAS["Home NAS / OMV (10.8.0.4)<br/>Immich (Docker, ML off) · Btrfs · Backups (Pending)"]
         PC["Home PC Workstation (10.8.0.5)<br/>Hermes Gateway (VPN-only)"]
         LAN["LAN Devices"]
     end
@@ -34,6 +28,25 @@ flowchart LR
     Pi <-->|Syncthing| NAS
     LAN -->|DNS| Pi
 ```
+
+## Devices and Services
+
+- **Cloud Relay** — `10.8.0.1/24` (`wg0`), `<domain>`, AWS Lightsail Debian 12 ([`wireguard-relay/`](./wireguard-relay/README.md))
+  - **WireGuard Hub:** `UDP 51820` (public ingress → `10.8.0.0/24` hub-and-spoke)
+  - **Caddy & Status Page:** `TCP 80`, `TCP/UDP 443` (public; `photos.<domain>` reverse proxy *deferred*)
+  - **SSM & Timers:** `pnpm ssm` admin shell (`wg0` SSH blocked; `22` `lightsail-connect` only), `homelab-deploy` (5m), `homelab-status` (60s)
+- **Raspberry Pi** — `10.8.0.2/32` (`wg0`), `raspberrypi.local` ([`pihole/`](./pihole/README.md))
+  - **Pi-hole:** `TCP/UDP 53`, admin UI `80` (LAN-only, `LOCAL` mode)
+  - **Syncthing:** `TCP/UDP 22000` (LAN + WG master, `ip_forward = 0`; GUI `127.0.0.1:8384`)
+  - **SSH:** `TCP 22` (LAN + WG, key-only; `wakeonlan` hop for Home PC)
+- **Home NAS / OpenMediaVault 8** — `10.8.0.4/32` (`wgnet_homelab`), `nas.local` ([`immich/`](./immich/README.md))
+  - **Immich (Docker):** `TCP 2283` (LAN + WG, VPN-only, ML disabled; Postgres `5432` & Valkey `6379` internal)
+  - **Storage & OMV:** Btrfs + SMB/NFS (`139`/`445`, `111`/`2049`, LAN-only), OMV UI (`80`/`443`), key-only SSH (`22`)
+  - **Pending:** Syncthing target (`22000`), 3-2-1 backups (DB dumps, snapshots, offsite sync)
+- **Home PC Workstation** — `10.8.0.5/32` (`wg_homelab`), `sethpc.local` ([`hermes/`](./hermes/README.md))
+  - **Pending:** Hermes gateway (`<HERMES_PORT>`, WG-only, token auth), key-only Windows SSH (`22`)
+- **Remote Clients** — `10.8.0.3/32`, `10.8.0.10+` (`/32` each, [`remote-device.conf.example`](./wireguard-relay/configs/remote-device.conf.example))
+  - **WireGuard & SSH:** Split-tunnel (`AllowedIPs = 10.8.0.0/24`), key-only SSH ([`README.ssh.md`](./README.ssh.md))
 
 ## Key Traffic Flows
 
@@ -52,9 +65,6 @@ sequenceDiagram
     Relay-->>Client: WireGuard packet
 ```
 
-*(Optional public HTTPS ingress via Caddy at `photos.<domain>` is deferred — see
-[`immich/README.md`](./immich/README.md) and [`wireguard-relay/Caddyfile`](./wireguard-relay/Caddyfile).)*
-
 ### VPN-Only Tunnel (Hermes Gateway)
 
 ```mermaid
@@ -70,23 +80,7 @@ sequenceDiagram
     Relay-->>Client: WireGuard packet
 ```
 
-## WireGuard Mesh (`10.8.0.0/24`)
-
-| Node | WireGuard IP (Interface) | Role |
-| --- | --- | --- |
-| Cloud Relay (Lightsail) | `10.8.0.1/24` (`wg0`) | WireGuard hub (`<domain>:51820`), static IP, Caddy HTTPS ingress & status page |
-| Raspberry Pi (`raspberrypi.local`) | `10.8.0.2/32` (`wg0`) | Syncthing master over WG + LAN-only Pi-hole DNS (`ip_forward = 0`) |
-| Home NAS (OpenMediaVault 8, `nas.local`) | `10.8.0.4/32` (`wgnet_homelab`) | Immich (Docker, VPN-only, ML disabled) + primary Btrfs storage and backups |
-| Home PC Workstation (`sethpc.local`) | `10.8.0.5/32` (`wg_homelab`) | Hermes gateway (VPN-only) |
-| Remote Clients | `10.8.0.3/32`, `10.8.0.10+` (`/32` each) | Laptops/phones accessing private services and key-only SSH |
-
-## Pending
-
-- **Home NAS — OpenMediaVault 8 ([`immich/`](./immich/README.md)):** Syncthing target, `wgnet_homelab` / `DOCKER-USER` firewall rules, optional public `photos.<domain>` Caddy/DNS route (deferred), and 3-2-1 backups.
-- **Home PC Workstation ([`hermes/`](./hermes/README.md)):** Hermes gateway, key-only Windows `sshd`, and explicit `wg_homelab` firewall rules.
-- **Raspberry Pi ([`pihole/`](./pihole/README.md)):** `wg0` firewall and Wake-on-LAN helper for the PC.
-
 ## Future Options
 
-- **Immich ML & offload:** Enable Immich Remote ML on a faster host (ML is currently disabled on the NAS), or move Immich compute to a cloud VPS with NAS originals over WireGuard.
-- **Ansible:** Consider once cross-host WireGuard/SSH/firewall management outgrows standalone docs and scripts.
+- **Immich ML & offload:** Point Remote ML at a faster host, or run Immich compute on a cloud VPS with NAS originals over WireGuard.
+- **Ansible:** Revisit once cross-host WireGuard/SSH/firewall management outgrows standalone scripts.
