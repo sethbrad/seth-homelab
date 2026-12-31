@@ -10,7 +10,7 @@ flowchart LR
     Remote["Remote VPN Clients<br/>10.8.0.3, 10.8.0.10+"]
 
     subgraph Cloud
-        Relay["Cloud Relay (10.8.0.1)<br/>WireGuard Hub · Caddy · Status Page"]
+        Relay["Cloud Relay (10.8.0.1)<br/>wg-easy v15 · Caddy · Status Page"]
     end
 
     subgraph Home["Home LAN (.local)"]
@@ -31,10 +31,10 @@ flowchart LR
 
 ## Devices and Services
 
-- **Cloud Relay** — `10.8.0.1/24` (`wg0`), `<domain>`, AWS Lightsail Debian 12 ([`wireguard-relay/`](./wireguard-relay/README.md))
-  - **WireGuard Hub:** `UDP 51820` (public ingress → `10.8.0.0/24` hub-and-spoke)
+- **Cloud Relay** — `10.8.0.1/24` (`wg0`), `<domain>`, AWS Lightsail Debian 12 `micro_3_0` ([`wireguard-relay/`](./wireguard-relay/README.md))
+  - **WireGuard Hub (`wg-easy` v15):** `UDP 51820` (public ingress → `10.8.0.0/24` hub-and-spoke via Docker `network_mode: host`); Web UI `TCP 51821` (WG `http://10.8.0.1:51821` & SSM `pnpm wg:ui` only)
   - **Caddy & Status Page:** `TCP 80`, `TCP/UDP 443` (public; `photos.<domain>` reverse proxy *deferred*)
-  - **SSM & Timers:** `pnpm ssm` admin shell (`wg0` SSH blocked; `22` `lightsail-connect` only), `homelab-deploy` (5m), `homelab-status` (60s)
+  - **SSM & Timers:** `pnpm ssm` / `pnpm wg:ui` (`wg0` SSH blocked; `22` `lightsail-connect` only), `homelab-deploy` (5m), `homelab-status` (60s)
 - **Raspberry Pi** — `10.8.0.2/32` (`wg0`), `raspberrypi.local` ([`pihole/`](./pihole/README.md))
   - **Pi-hole:** `TCP/UDP 53`, admin UI `80` (LAN-only, `LOCAL` mode)
   - **Syncthing:** `TCP/UDP 22000` (LAN + WG master, `ip_forward = 0`; GUI `127.0.0.1:8384`)
@@ -45,7 +45,7 @@ flowchart LR
   - **Pending:** Syncthing target (`22000`), 3-2-1 backups (DB dumps, snapshots, offsite sync)
 - **Home PC Workstation** — `10.8.0.5/32` (`wg_homelab`), `sethpc.local` ([`hermes/`](./hermes/README.md))
   - **Pending:** Hermes gateway (`<HERMES_PORT>`, WG-only, token auth), key-only Windows SSH (`22`)
-- **Remote Clients** — `10.8.0.3/32`, `10.8.0.10+` (`/32` each, [`remote-device.conf.example`](./wireguard-relay/configs/remote-device.conf.example))
+- **Remote Clients** — `10.8.0.3/32`, `10.8.0.10+` (`/32` each, provisioned via `wg-easy` QR / `.conf`)
   - **WireGuard & SSH:** Split-tunnel (`AllowedIPs = 10.8.0.0/24`), key-only SSH ([`README.ssh.md`](./README.ssh.md))
 
 ## Key Traffic Flows

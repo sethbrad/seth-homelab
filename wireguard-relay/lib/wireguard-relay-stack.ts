@@ -8,9 +8,9 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 
 const DOMAIN_NAME = 'seth-minecraft-server.com';
 
-function wireGuardUserData(): string {
+function relayUserData(): string {
   return readFileSync(
-    join(import.meta.dirname, 'wireguard-user-data.sh'),
+    join(import.meta.dirname, 'relay-user-data.sh'),
     'utf8',
   ).replace(/\r\n?/g, '\n');
 }
@@ -22,9 +22,9 @@ export class WireGuardRelayStack extends cdk.Stack {
     cdk.Tags.of(this).add('project', 'wireguard-relay');
 
     const instance = new lightsail.CfnInstance(this, 'WireGuardInstance', {
-      instanceName: 'wireguard-relay',
+      instanceName: 'wg-easy-relay',
       blueprintId: 'debian_12',
-      bundleId: 'nano_3_0',
+      bundleId: 'micro_3_0',
       networking: {
         ports: [
           {
@@ -70,7 +70,7 @@ export class WireGuardRelayStack extends cdk.Stack {
           },
         ],
       },
-      userData: wireGuardUserData(),
+      userData: relayUserData(),
     });
 
     const staticIp = new lightsail.CfnStaticIp(this, 'WireGuardStaticIp', {

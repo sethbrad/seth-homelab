@@ -19,7 +19,42 @@ write_file() {
 
 install_packages() {
   apt-get update
-  apt-get install -y caddy unattended-upgrades git curl iputils-ping
+  apt-get install -y ca-certificates curl git caddy unattended-upgrades \
+    iputils-ping iptables wireguard-tools sqlite3
+
+  if ! command -v docker >/dev/null 2>&1; then
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    local codename
+    # shellcheck disable=SC1091
+    codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian ${codename} stable" \
+      > /etc/apt/sources.list.d/docker.list
+    apt-get update
+    apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  fi
+
+  systemctl enable --now docker
+}
+
+configure_swap_and_sysctl() {
+  if [ ! -f /swapfile ]; then
+    fallocate -l 1G /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+    swapon /swapfile
+  fi
+  if ! grep -q '^/swapfile ' /etc/fstab; then
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+
+  write_file 644 /etc/sysctl.d/99-homelab.conf <<'EOF'
+net.ipv4.ip_forward=1
+net.ipv4.conf.all.src_valid_mark=1
+vm.swappiness=10
+EOF
+  sysctl --system >/dev/null
 }
 
 sync_repo() {
@@ -54,19 +89,7 @@ EOF
   systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
 }
 
-harden_ssh() {
-  if [ -f /etc/wireguard/wg0.conf ] && ! grep -qF -- '--dport 22' /etc/wireguard/wg0.conf; then
-    sed -i \
-      -e '/^PostUp = / s|$|; iptables -I INPUT -i wg0 -p tcp --dport 22 -j DROP|' \
-      -e '/^PostDown = / s|$|; iptables -D INPUT -i wg0 -p tcp --dport 22 -j DROP|' \
-      /etc/wireguard/wg0.conf
-    chmod 600 /etc/wireguard/wg0.conf
-  fi
-
-  if command -v iptables >/dev/null 2>&1 && ! iptables -C INPUT -i wg0 -p tcp --dport 22 -j DROP 2>/dev/null; then
-    iptables -I INPUT -i wg0 -p tcp --dport 22 -j DROP
-  fi
-
+harden_ssh_and_firewall() {
   if [ -d /etc/ssh/sshd_config.d ] && command -v sshd >/dev/null 2>&1; then
     write_file 644 /etc/ssh/sshd_config.d/99-homelab-hardening.conf <<'EOF'
 PubkeyAuthentication yes
@@ -82,9 +105,25 @@ EOF
       systemctl reload ssh
     fi
   fi
+
+  write_file 644 /etc/systemd/system/homelab-firewall.service <<'EOF'
+[Unit]
+Description=Apply homelab relay host firewall rules
+After=network-pre.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'iptables -N HOMELAB-INPUT 2>/dev/null || iptables -F HOMELAB-INPUT; iptables -A HOMELAB-INPUT -i wg0 -p tcp --dport 22 -j DROP; iptables -A HOMELAB-INPUT -i lo -p tcp --dport 51821 -j ACCEPT; iptables -A HOMELAB-INPUT -i wg0 -p tcp --dport 51821 -j ACCEPT; iptables -A HOMELAB-INPUT -p tcp --dport 51821 -j DROP; iptables -C INPUT -j HOMELAB-INPUT 2>/dev/null || iptables -I INPUT 1 -j HOMELAB-INPUT'
+
+[Install]
+WantedBy=multi-user.target
+EOF
 }
 
-configure_status_probe() {
+configure_state_dirs() {
+  install -d -m 700 /var/lib/wg-easy
   install -d -m 755 /var/www/splash
   if [ ! -f /etc/homelab-status.conf ]; then
     write_file 644 /etc/homelab-status.conf <<'EOF'
@@ -102,7 +141,7 @@ install_systemd_units() {
   write_file 644 /etc/systemd/system/homelab-status.service <<EOF
 [Unit]
 Description=Probe homelab services and write /var/www/splash/status.json
-After=network-online.target wg-quick@wg0.service
+After=network-online.target docker.service
 
 [Service]
 Type=oneshot
@@ -130,7 +169,7 @@ EOF
   write_file 644 /etc/systemd/system/homelab-deploy.service <<EOF
 [Unit]
 Description=Pull and apply seth-homelab relay updates from GitHub
-After=network-online.target
+After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
@@ -155,7 +194,7 @@ WantedBy=timers.target
 EOF
 
   systemctl daemon-reload
-  systemctl enable --now homelab-status.timer homelab-deploy.timer
+  systemctl enable --now homelab-firewall.service homelab-status.timer homelab-deploy.timer
 }
 
 main() {
@@ -165,10 +204,11 @@ main() {
   fi
 
   install_packages
+  configure_swap_and_sysctl
   sync_repo
   configure_unattended_upgrades
-  harden_ssh
-  configure_status_probe
+  harden_ssh_and_firewall
+  configure_state_dirs
   install_systemd_units
 
   HOMELAB_REPO_DIR="$REPO_DIR" HOMELAB_BRANCH="$BRANCH" bash "${SCRIPTS_DIR}/deploy.sh" --force

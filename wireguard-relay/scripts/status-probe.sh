@@ -7,6 +7,7 @@ PI_WG_IP="10.8.0.2"
 IMMICH_ENABLED="false"
 IMMICH_PING_URL="http://10.8.0.4:2283/api/server/ping"
 IMMICH_PUBLIC_URL="https://photos.seth-minecraft-server.com"
+WG_UI_URL="http://127.0.0.1:51821/"
 OUTPUT_PATH="/var/www/splash/status.json"
 
 if [ -f /etc/homelab-status.conf ]; then
@@ -31,13 +32,14 @@ probe_ping() {
   fi
 }
 
-# 1. Edge Relay (WireGuard + Caddy systemd services)
-wg_up=0; caddy_up=0
-if systemctl is-active --quiet wg-quick@wg0; then wg_up=1; fi
+# 1. Edge Relay (wg0 interface + wg-easy UI + Caddy — no Docker socket needed)
+wg_up=0; ui_up=0; caddy_up=0
+if ip link show dev wg0 >/dev/null 2>&1; then wg_up=1; fi
+if curl -fsSL --max-time 2 -o /dev/null "$WG_UI_URL" 2>/dev/null; then ui_up=1; fi
 if systemctl is-active --quiet caddy; then caddy_up=1; fi
-if [ "$wg_up" -eq 1 ] && [ "$caddy_up" -eq 1 ]; then
+if [ "$wg_up" -eq 1 ] && [ "$ui_up" -eq 1 ] && [ "$caddy_up" -eq 1 ]; then
   relay_status="up"
-elif [ "$wg_up" -eq 1 ] || [ "$caddy_up" -eq 1 ]; then
+elif [ "$wg_up" -eq 1 ] || [ "$ui_up" -eq 1 ] || [ "$caddy_up" -eq 1 ]; then
   relay_status="degraded"
 else
   relay_status="down"

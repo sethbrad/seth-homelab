@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const NAME = 'wireguard-relay';
 const ROLE = 'wireguard-relay-ssm-role';
 const REGION = process.env.AWS_REGION ?? process.env.CDK_DEFAULT_REGION ?? 'us-east-1';
+const WG_UI_PORT = '51821';
 
 const awsJson = <T>(args: string[]): T =>
   JSON.parse(
@@ -13,10 +14,15 @@ const awsJson = <T>(args: string[]): T =>
     }),
   ) as T;
 
-const [cmd, arg] = process.argv.slice(2);
+const [cmd, arg, arg2] = process.argv.slice(2);
 
 if (cmd === '--help' || cmd === '-h') {
-  console.log('Usage:\n  pnpm ssm [mi-id]    Start an SSM session to the relay\n  pnpm ssm:activate   Create a one-time SSM hybrid activation');
+  console.log(
+    'Usage:\n' +
+      '  pnpm ssm [mi-id]      Start an interactive SSM shell on the relay\n' +
+      '  pnpm wg:ui [mi-id]    Port-forward wg-easy Web UI to http://localhost:51821\n' +
+      '  pnpm ssm:activate     Create a one-time SSM hybrid activation',
+  );
   process.exit(0);
 }
 
@@ -28,11 +34,20 @@ if (cmd === 'activate') {
     '--registration-limit', '1',
     '--tags', `Key=project,Value=${NAME}`,
   ]);
-  console.log(`\nRun once on the relay (via CloudShell):\n  sudo bash /opt/seth-homelab/wireguard-relay/scripts/install-ssm.sh "${ActivationId}" "${ActivationCode}" "${REGION}"\n\nThen connect with:\n  pnpm ssm`);
+  console.log(
+    `\nRun once on the relay (via CloudShell):\n` +
+      `  sudo bash /opt/seth-homelab/wireguard-relay/scripts/install-ssm.sh "${ActivationId}" "${ActivationCode}" "${REGION}"\n\n` +
+      `Then connect with:\n  pnpm ssm\n  pnpm wg:ui`,
+  );
   process.exit(0);
 }
 
-let target = (cmd === '--target' ? arg : cmd) ?? process.env.SSM_TARGET;
+const isWgUi = cmd === 'wg-ui';
+const targetArg = isWgUi
+  ? (arg === '--target' ? arg2 : arg)
+  : (cmd === '--target' ? arg : cmd);
+
+let target = targetArg ?? process.env.SSM_TARGET;
 if (!target) {
   const { InstanceInformationList: list = [] } = awsJson<{
     InstanceInformationList?: Array<{ InstanceId?: string; Name?: string; PingStatus?: string; LastPingDateTime?: string | number }>;
@@ -49,22 +64,32 @@ if (!target) {
   }
 }
 
+const sessionArgs = isWgUi
+  ? [
+      '--document-name',
+      'AWS-StartPortForwardingSession',
+      '--parameters',
+      JSON.stringify({
+        portNumber: [WG_UI_PORT],
+        localPortNumber: [WG_UI_PORT],
+      }),
+    ]
+  : [
+      '--document-name',
+      'AWS-StartInteractiveCommand',
+      '--parameters',
+      JSON.stringify({
+        command: ['cd /opt/seth-homelab 2>/dev/null || cd ~; exec bash -l'],
+      }),
+    ];
+
+if (isWgUi) {
+  console.log(`Forwarding wg-easy UI via SSM -> http://localhost:${WG_UI_PORT} (Ctrl+C to close)`);
+}
+
 const res = spawnSync(
   'aws',
-  [
-    'ssm',
-    'start-session',
-    '--region',
-    REGION,
-    '--target',
-    target,
-    '--document-name',
-    'AWS-StartInteractiveCommand',
-    '--parameters',
-    JSON.stringify({
-      command: ['cd /opt/seth-homelab 2>/dev/null || cd ~; exec bash -l'],
-    }),
-  ],
+  ['ssm', 'start-session', '--region', REGION, '--target', target, ...sessionArgs],
   { stdio: 'inherit' },
 );
 process.exit(res.status ?? 1);

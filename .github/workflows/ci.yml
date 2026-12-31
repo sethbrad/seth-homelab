@@ -38,5 +38,8 @@ jobs:
           HOSTED_ZONE_ID: Z00000000000000000000
         run: pnpm --filter wireguard-relay synth > /dev/null
 
-      - name: Lint host shell scripts
-        run: shellcheck wireguard-relay/scripts/*.sh
+      - name: Validate wg-easy Compose config
+        run: docker compose -f wireguard-relay/docker-compose.yml config -q
+
+      - name: Lint relay shell scripts
+        run: shellcheck wireguard-relay/scripts/*.sh wireguard-relay/lib/*.sh

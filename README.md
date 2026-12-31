@@ -14,4 +14,5 @@ Hybrid cloud + home lab configs and docs. **Current relay domain (`<domain>`):**
 ## Common Commands
 
 - `pnpm ssm` — AWS SSM shell on the Lightsail relay (one-time setup: `pnpm ssm:activate` + `scripts/install-ssm.sh`)
+- `pnpm wg:ui` — port-forward the relay's `wg-easy` Web UI to `http://localhost:51821` over SSM (also reachable over WG at `http://10.8.0.1:51821`)
 - `pnpm lint:md` / `pnpm lint:md:fix` — lint or auto-fix Markdown docs

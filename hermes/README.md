@@ -4,7 +4,7 @@ Setup guide for the Windows PC workstation (native or Docker Desktop). See [../R
 
 ## Setup Flow
 
-1. **WireGuard (`wg_homelab`):** Peer via [WireGuard for Windows](https://www.wireguard.com/install/) (`Public` profile, `PersistentKeepalive = 25`) per [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-wireguard-peer).
+1. **WireGuard (`wg_homelab`):** Download the `pc` (`10.8.0.5`) `.conf` from `wg-easy` per [../wireguard-relay/README.md](../wireguard-relay/README.md#adding-a-wireguard-peer) (verify `AllowedIPs = 10.8.0.0/24`, `PersistentKeepalive = 25`, no `DNS =` line) and import into [WireGuard for Windows](https://www.wireguard.com/install/) (`Public` profile).
 2. **Hermes:** Keep gateway token/secret auth enabled and bind to `10.8.0.5:<HERMES_PORT>` (or `0.0.0.0:<HERMES_PORT>` with the firewall rules below).
 3. **Windows Defender Firewall (elevated PowerShell):**
 
